@@ -1,23 +1,239 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>궤도 청소부: 스타링크 &amp; 우주 쓰레기 수거 작전 (4인 멀티플레이 VR)</title>
+  <title>궤도 청소부: 스타링크 &amp; 우주 쓰레기 수거 작전 (Orbital Debris Sweeper VR)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Three.js r128 UMD ONLY -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- Google Fonts: Inter & Orbitron -->
-<!-- ... existing code ... -->
-      <!-- Help Modal Button -->
-      <button id="btn-help" title="임무 안내" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-300">
-        ?
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #01030a;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+    .font-orbitron {
+      font-family: 'Orbitron', sans-serif;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud-glass {
+      background: rgba(6, 12, 28, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+    }
+    .pulse-collect {
+      animation: pulseCollect 1.05s infinite ease-in-out;
+    }
+    @keyframes pulseCollect {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 18px rgba(16, 185, 129, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.25);
+      }
+      50% {
+        transform: scale(1.06);
+        box-shadow: 0 0 32px rgba(52, 211, 153, 0.95), inset 0 0 16px rgba(255, 255, 255, 0.45);
+      }
+    }
+    .score-float {
+      position: fixed;
+      pointer-events: none;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.9), 0 2px 6px rgba(0, 0, 0, 0.9);
+      animation: floatUpFade 1.1s forwards cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 40;
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, 0px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -56px) scale(0.95); }
+    }
+    #solar-glare-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 252, 235, 0.92) 0%, rgba(253, 224, 71, 0.48) 18%, rgba(251, 146, 60, 0.18) 44%, rgba(2, 6, 23, 0) 76%);
+      mix-blend-mode: screen;
+      transition: opacity 0.06s linear;
+    }
+    #geo-labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      overflow: hidden;
+    }
+    .geo-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+      background: rgba(3, 9, 22, 0.56);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: #e0f2fe;
+      will-change: transform, opacity;
+    }
+    .geo-label.korea {
+      color: #fef08a;
+      border-color: rgba(250, 204, 21, 0.72);
+      background: rgba(20, 16, 4, 0.72);
+      font-size: 11px;
+    }
+    .geo-label.continent {
+      color: #93c5fd;
+      border-color: rgba(147, 197, 253, 0.25);
+      background: rgba(2, 6, 23, 0.38);
+      font-size: 9.5px;
+    }
+    #visor-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(2, 132, 199, 0.14) 84%, rgba(2, 6, 23, 0.82) 100%);
+      border: 2px solid rgba(56, 189, 248, 0.22);
+    }
+    #shield-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(249, 115, 22, 0.42) 100%);
+      transition: opacity 0.2s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-wrap"></div>
+
+  <!-- Solar Glare & Lens Bloom Overlay -->
+  <div id="solar-glare-overlay"></div>
+
+  <!-- 3D Projected Continent & Country Labels -->
+  <div id="geo-labels-layer"></div>
+
+  <!-- First-Person EVA Helmet Visor Overlay -->
+  <div id="visor-overlay" class="hidden"></div>
+
+  <!-- Atmospheric Entry Shield Warning Flash -->
+  <div id="shield-flash"></div>
+
+  <!-- Top HUD Header -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Left: Score, Collected Count & Combo -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <div class="hud-glass rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 sm:gap-4">
+        <div>
+          <div id="lbl-score-title" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-sky-300">수거 포인트</div>
+          <div id="hud-score" class="font-orbitron text-lg sm:text-2xl font-black text-white leading-tight">0 P</div>
+        </div>
+        <div class="h-8 w-px bg-sky-400/25"></div>
+        <div>
+          <div id="lbl-collected-title" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300">수거 잔해</div>
+          <div class="font-orbitron text-base sm:text-xl font-extrabold text-emerald-300 leading-tight">
+            <span id="hud-collected">0</span><span id="hud-total-cap" class="text-xs text-slate-400"> / 95</span>
+          </div>
+        </div>
+        <div id="combo-badge" class="hidden rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-xs font-black font-orbitron text-slate-950 shadow-lg">
+          x1
+        </div>
+      </div>
+
+      <!-- Timer Pill (Visible in 120s Time Attack Mode) -->
+      <div id="timer-pill" class="hidden hud-glass rounded-2xl px-3 py-2 text-center border-amber-400/40">
+        <div id="lbl-timer-title" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">남은 시간</div>
+        <div id="hud-timer" class="font-orbitron text-base sm:text-xl font-black text-amber-200 leading-tight">02:00</div>
+      </div>
+    </div>
+
+    <!-- Center: Real 1x Speed & Time Scale Selector -->
+    <div class="hud-glass rounded-2xl px-2.5 py-1.5 pointer-events-auto flex flex-col gap-1 max-w-full">
+      <div class="flex items-center justify-between gap-2 text-[10px]">
+        <span id="lbl-physics-title" class="font-bold text-amber-300">⏱ 천체·궤도 실제 속도 &amp; 배속</span>
+        <span id="hud-orbit-dist" class="font-orbitron text-cyan-300">공전 0 km</span>
+      </div>
+      <div class="flex items-center gap-1" id="speed-btn-group">
+        <button data-scale="1" class="speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">1x실제</button>
+        <button data-scale="10" class="speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">10x</button>
+        <button data-scale="60" class="speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">60x</button>
+        <button data-scale="300" class="speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-sky-500 text-slate-950 shadow transition">300x</button>
+        <button data-scale="1800" class="speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">1800x</button>
+      </div>
+      <div id="hud-real-telemetry" class="text-[9.5px] sm:text-[10px] text-slate-300 font-medium truncate">
+        자전 1,674km/h · 공전 29.78km/s · 위성 7.67km/s (27,600km/h)
+      </div>
+    </div>
+
+    <!-- Right: Mode, Borders Toggle, Camera View, Audio, Lang & WebXR VR Button -->
+    <div class="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
+      <button id="btn-mode-toggle" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-200 flex items-center gap-1">
+        <span>♾️</span>
+        <span id="lbl-mode-btn">무한 청소</span>
       </button>
 
-      <!-- Multiplayer Room Button -->
-      <button id="btn-multi-room" title="4인 멀티플레이 방 설정" class="hud-glass border-indigo-400/60 bg-indigo-500/20 hover:border-indigo-300 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-indigo-200 flex items-center gap-1">
-        <span>👥</span>
-        <span id="lbl-room-badge" class="font-orbitron">SOLO</span>
+      <button id="btn-geo-toggle" title="국경 및 지명 표시 전환" class="hud-glass border-amber-400/50 bg-amber-500/15 hover:border-amber-300 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 flex items-center gap-1">
+        <span>🗺️</span>
+        <span id="lbl-geo-btn" class="hidden sm:inline">국경·지명</span>
+      </button>
+
+      <button id="btn-view-toggle" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200 flex items-center gap-1">
+        <span>👁️</span>
+        <span id="lbl-view-btn" class="hidden sm:inline">3인칭</span>
+      </button>
+
+      <button id="btn-touch-toggle" title="터치 패드 표시/숨김" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200">
+        🎮
+      </button>
+
+      <button id="btn-sound-toggle" title="사운드 켜기/끄기" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200">
+        🔊
+      </button>
+
+      <button id="btn-lang-toggle" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-cyan-300">
+        KO/EN
+      </button>
+
+      <button id="btn-help" title="임무 안내" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-300">
+        ?
       </button>
 
       <!-- Meta Quest 3 WebXR Button -->
@@ -28,119 +244,151 @@
     </div>
   </header>
 
-  <!-- Live 4-Player Leaderboard HUD (Top-Right below controls) -->
-  <aside id="leaderboard-panel" class="fixed top-16 sm:top-20 right-2 sm:right-3 z-20 pointer-events-auto hud-glass rounded-2xl px-2.5 py-2 w-[210px] sm:w-[244px] border border-indigo-400/35 text-[11px]">
-    <div class="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-700/70">
-      <div class="flex items-center gap-1 font-bold text-indigo-200">
-        <span>🏆</span>
-        <span id="lbl-lb-title">실시간 궤도 순위</span>
-      </div>
-      <span id="lb-room-status" class="font-orbitron text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/40">1/4</span>
-    </div>
-    <div id="leaderboard-list" class="mt-1.5 space-y-1">
-      <!-- Populated dynamically -->
-    </div>
-  </aside>
-
   <!-- Target Lock & Nearest Radar Pill -->
-<!-- ... existing code ... -->
-  <!-- Mission Briefing & 120s Rank Summary Modal -->
+  <div id="radar-pill" class="fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none hud-glass rounded-full px-3.5 py-1 text-[11px] sm:text-xs font-semibold text-sky-200 flex items-center gap-2 transition-all">
+    <span id="radar-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+    <span id="radar-text">주변 우주 쓰레기 탐색 중...</span>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="fixed top-36 sm:top-32 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300 hud-glass rounded-full px-4 py-1.5 text-xs font-bold text-amber-200 border-amber-400/40 whitespace-nowrap">
+    알림 메시지
+  </div>
+
+  <!-- Center Crosshair Reticle -->
+  <div id="crosshair" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none opacity-55">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+      <circle cx="18" cy="18" r="12" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3" />
+      <circle cx="18" cy="18" r="2" fill="#38bdf8" />
+      <line x1="18" y1="2" x2="18" y2="7" stroke="#38bdf8" stroke-width="1.2" />
+      <line x1="18" y1="29" x2="18" y2="34" stroke="#38bdf8" stroke-width="1.2" />
+      <line x1="2" y1="18" x2="7" y2="18" stroke="#38bdf8" stroke-width="1.2" />
+      <line x1="29" y1="18" x2="34" y2="18" stroke="#38bdf8" stroke-width="1.2" />
+    </svg>
+  </div>
+
+  <!-- Bottom Center Telemetry: Booster Gauge, Orbital Speed & Collect Trigger -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-md">
+    <button id="btn-collect-main" disabled class="pointer-events-auto w-full sm:w-auto min-w-[230px] rounded-2xl px-6 py-3 font-extrabold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 bg-slate-800/80 text-slate-400 border border-slate-600/50 cursor-not-allowed">
+      <span>🧲</span>
+      <span id="lbl-collect-btn">수거 범위 밖 (접근 필요)</span>
+    </button>
+
+    <div class="hud-glass rounded-2xl px-4 py-2 w-full flex items-center gap-3 pointer-events-auto">
+      <div class="flex items-center gap-1.5 text-xs font-extrabold text-orange-300 whitespace-nowrap">
+        <span>🔥</span>
+        <span id="lbl-boost-title">부스터</span>
+      </div>
+      <div class="flex-1 h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700/80">
+        <div id="boost-bar" class="h-full w-full bg-gradient-to-r from-sky-400 via-cyan-300 to-orange-400 transition-all duration-75"></div>
+      </div>
+      <div id="hud-altitude" class="font-orbitron text-[11px] font-bold text-sky-300 whitespace-nowrap">ALT 420km</div>
+    </div>
+  </div>
+
+  <!-- Mobile / Tablet Virtual Touch Controls Layer -->
+  <div id="touch-controls-layer" class="fixed inset-0 z-10 pointer-events-none">
+    <!-- Left Virtual Analog Joystick -->
+    <div id="joystick-zone" class="fixed bottom-24 left-4 sm:left-6 w-28 h-28 sm:w-32 sm:h-32 rounded-full hud-glass border-sky-400/35 pointer-events-auto flex items-center justify-center">
+      <div class="w-16 h-16 rounded-full border border-dashed border-sky-400/30 pointer-events-none"></div>
+      <div id="joystick-knob" class="absolute w-12 h-12 rounded-full bg-gradient-to-br from-sky-300 to-blue-600 shadow-lg shadow-sky-500/50 border-2 border-white/80 pointer-events-none"></div>
+    </div>
+
+    <!-- Right Action Cluster: Up, Down, Booster, Collect -->
+    <div class="fixed bottom-24 right-4 sm:right-6 flex flex-col items-end gap-2.5 pointer-events-auto">
+      <div class="flex gap-2">
+        <button id="btn-touch-up" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl hud-glass active:bg-sky-500/40 flex flex-col items-center justify-center text-sky-200 font-bold text-xs">
+          <span class="text-base leading-none">▲</span>
+          <span id="lbl-touch-up" class="text-[10px] mt-0.5">상승</span>
+        </button>
+        <button id="btn-touch-down" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl hud-glass active:bg-sky-500/40 flex flex-col items-center justify-center text-sky-200 font-bold text-xs">
+          <span class="text-base leading-none">▼</span>
+          <span id="lbl-touch-down" class="text-[10px] mt-0.5">하강</span>
+        </button>
+      </div>
+      <div class="flex gap-2.5">
+        <button id="btn-touch-boost" class="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-br from-orange-500/85 to-red-600/85 border border-orange-300/60 shadow-lg shadow-orange-500/30 active:scale-95 flex flex-col items-center justify-center text-white font-extrabold text-xs">
+          <span class="text-xl leading-none">🔥</span>
+          <span id="lbl-touch-boost" class="mt-1">부스터</span>
+        </button>
+        <button id="btn-touch-collect" class="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-slate-800/85 border border-slate-500/50 shadow-lg active:scale-95 flex flex-col items-center justify-center text-slate-300 font-extrabold text-xs">
+          <span class="text-xl leading-none">🧲</span>
+          <span id="lbl-touch-collect" class="mt-1">수거</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mission Briefing & 120s Rank Summary Modal (Pure Single-Player Solo Start) -->
   <div id="modal-overlay" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
     <div class="hud-glass rounded-3xl max-w-xl w-full p-5 sm:p-7 border border-sky-400/40 shadow-2xl my-auto">
       <div class="flex items-center justify-between mb-2.5">
         <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">
-          4-PLAYER MULTIPLAYER · WEBXR · SOLAR SYSTEM
+          SOLO MISSION · WEBXR · SOLAR SYSTEM
         </span>
-        <span id="net-status-pill" class="text-[11px] text-emerald-300 font-orbitron">ONLINE READY</span>
+        <span class="text-[11px] text-emerald-300 font-orbitron">SINGLE-PLAYER READY</span>
       </div>
 
       <h1 id="modal-title" class="text-lg sm:text-2xl font-extrabold text-white tracking-tight mb-2">
         🛰️ 궤도 청소부: 스타링크 &amp; 우주 쓰레기 수거 작전
       </h1>
-      <p id="modal-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-3.5">
-        PC·스마트폰·태블릿·메타 퀘스트 3에서 최대 4명이 같은 방 코드로 동시 접속해 실제 1배속 궤도를 도는 스타링크 열차와 우주 쓰레기를 실시간으로 수거 경쟁하세요!
+      <p id="modal-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+        지구 저궤도를 실제 케플러 속도(초속 7.67km)로 공전하는 스타링크 위성 열차와 우주 쓰레기를 부스터 유영과 트랙터 빔으로 수거하세요! 대한민국·세계 국경선과 태양계 행성·은하가 정밀하게 구현되어 있습니다.
       </p>
 
-      <!-- 4-Player Multiplayer Lobby Box -->
-      <div id="multiplayer-lobby-box" class="mb-4 p-3.5 rounded-2xl bg-indigo-950/45 border border-indigo-400/40">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-indigo-200">👥 4인 실시간 멀티플레이 방 입장</span>
-          <span id="lobby-device-badge" class="px-2 py-0.5 rounded-full text-[10px] font-orbitron font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">DEVICE: PC</span>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2.5">
-          <div>
-            <label class="block text-[10px] text-slate-300 mb-1">내 우주비행사 닉네임</label>
-            <input id="input-nickname" type="text" maxlength="12" placeholder="청소부_1024"
-                   class="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-600/80 text-xs text-white font-semibold focus:outline-none focus:border-cyan-400" />
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-300 mb-1">4자리 방 코드 (공유 코드)</label>
-            <div class="flex gap-1.5">
-              <input id="input-room-code" type="text" maxlength="4" value="1024" placeholder="1024"
-                     class="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-600/80 text-xs text-amber-300 font-orbitron font-bold tracking-widest uppercase focus:outline-none focus:border-amber-400" />
-              <button id="btn-gen-room" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-sky-200 shrink-0">
-                새 방
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="lobby-error-msg" class="hidden mb-2 px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-[11px] text-rose-200 font-semibold"></div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button id="btn-join-multi" type="button" class="py-2.5 px-3 rounded-xl font-extrabold text-xs text-slate-950 bg-gradient-to-r from-amber-300 via-emerald-300 to-cyan-300 hover:brightness-110 active:scale-[0.99] transition shadow-lg">
-            🌐 방 입장 (최대 4인 동시접속)
-          </button>
-          <button id="btn-start-game" type="button" class="py-2.5 px-3 rounded-xl font-bold text-xs text-sky-100 bg-slate-800/90 hover:bg-slate-700 border border-sky-400/40 active:scale-[0.99] transition">
-            🚀 혼자하기 (싱글 플레이)
-          </button>
-        </div>
-      </div>
-
-      <!-- 120s Challenge Result & 4-Player Podium Box -->
+      <!-- 120s Challenge Result Box -->
       <div id="modal-result-box" class="hidden mb-4 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/20 via-cyan-500/15 to-amber-500/20 border border-emerald-400/45 text-center">
         <div id="modal-rank-badge" class="inline-block px-4 py-1 rounded-full font-orbitron text-2xl sm:text-3xl font-black bg-amber-400 text-slate-950 shadow-lg mb-2">
           RANK S
         </div>
         <div id="modal-final-score" class="font-orbitron text-2xl sm:text-3xl font-black text-white mb-1">0 P</div>
-        <div id="modal-final-stats" class="text-xs sm:text-sm text-emerald-200 mb-2">수거한 우주 쓰레기: 0개</div>
-        <div id="modal-podium-list" class="text-left space-y-1 max-w-sm mx-auto text-xs"></div>
+        <div id="modal-final-stats" class="text-xs sm:text-sm text-emerald-200">수거한 우주 쓰레기: 0개</div>
       </div>
 
       <!-- Controls Grid -->
-<!-- ... existing code ... -->
+      <div id="controls-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4 text-xs">
+        <div class="rounded-2xl bg-slate-900/75 p-2.5 border border-slate-700/70">
+          <div class="font-bold text-sky-300 mb-1">🖥️ PC 브라우저</div>
+          <p class="text-slate-300 leading-snug">WASD 이동 · 드래그 시점 · R/F 상하 · Shift 부스터 · Space 수거 · 1~5 배속</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/75 p-2.5 border border-slate-700/70">
+          <div class="font-bold text-emerald-300 mb-1">📱 모바일 · 태블릿</div>
+          <p class="text-slate-300 leading-snug">좌측 조이스틱 유영 · 화면 드래그 시점 · 우측 부스터 &amp; 수거 터치</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/75 p-2.5 border border-purple-400/40">
+          <div class="font-bold text-purple-300 mb-1">🥽 메타 퀘스트 3</div>
+          <p class="text-slate-300 leading-snug">[VR 입장] 클릭 · 스틱 유영/회전 · 그립 부스터 · 트리거/A 수거</p>
+        </div>
+      </div>
+
       <!-- Target Points Legend -->
-      <div id="legend-chips" class="flex flex-wrap gap-1.5 text-[11px]">
+      <div id="legend-chips" class="flex flex-wrap gap-1.5 mb-5 text-[11px]">
         <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">파손 태양전지판 <strong class="text-sky-300">+80P</strong></span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">스타링크 위성 잔해 <strong class="text-amber-300">+100P</strong></span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">폐기 통신위성 <strong class="text-yellow-300">+150P</strong></span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">로켓 추진체 <strong class="text-orange-300">+200P</strong></span>
         <span class="px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-200">원자로 RTG 코어 <strong class="text-emerald-300">+500P</strong></span>
       </div>
+
+      <button id="btn-start-game" type="button" class="w-full py-3.5 rounded-2xl font-extrabold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 hover:brightness-110 active:scale-[0.99] transition shadow-xl shadow-cyan-500/25 cursor-pointer">
+        🚀 유영 작전 시작하기 (1인 플레이)
+      </button>
     </div>
   </div>
 
-  <script type="module">
+  <script>
     /**
      * ============================================================================
-     * 궤도 청소부: 스타링크 & 우주 쓰레기 수거 작전 (4인 멀티플레이 VR 에디션)
-     * - Three.js r128 UMD global `THREE` + Firebase Firestore Real-Time 4-Player Sync
+     * 궤도 청소부: 스타링크 & 우주 쓰레기 수거 작전 (Pure Single-Player VR Edition)
+     * - Three.js r128 UMD global `THREE` ONLY (Zero external assets/databases)
+     * - High-precision 2048x1024 Earth with continents, 3D country borders (South Korea
+     *   with golden 38th parallel/DMZ, Japan, China, USA, Russia, Europe, etc.)
+     *   and horizon-occluded 3D labels
+     * - Accurate 1x sidereal Earth rotation, 1x Earth orbital revolution (29.78 km/s),
+     *   and 1x Keplerian LEO satellite velocity (~7.67 km/s, ~15x faster than rotation)
+     * - Solar glare with ray-sphere eclipse occlusion & full solar system backdrop
      * ============================================================================
      */
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      getDoc,
-      getDocs,
-      deleteDoc,
-      onSnapshot,
-      collection
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-
     (function () {
       'use strict';
 
@@ -148,63 +396,6 @@
         console.error('Three.js r128 failed to load.');
         return;
       }
-
-      // ------------------------------------------------------------------------
-      // 0. FIREBASE CONFIG (Environment Auto-Inject + GitHub Pages Fallback)
-      // ------------------------------------------------------------------------
-      // GitHub Pages 배포 시 본인 Firebase 프로젝트 설정을 아래 STANDALONE_FIREBASE_CONFIG에 넣으세요.
-      const STANDALONE_FIREBASE_CONFIG = null;
-      /* 예시:
-      const STANDALONE_FIREBASE_CONFIG = {
-        apiKey: "AIzaSy...",
-        authDomain: "your-project.firebaseapp.com",
-        projectId: "your-project",
-        storageBucket: "your-project.appspot.com",
-        messagingSenderId: "123456789",
-        appId: "1:123456789:web:abcdef"
-      };
-      */
-
-      const appId = typeof __app_id !== 'undefined' ? __app_id : 'orbital-debris-sweeper-4p';
-      let firebaseConfig = STANDALONE_FIREBASE_CONFIG;
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        try {
-          firebaseConfig = JSON.parse(__firebase_config);
-        } catch (e) {}
-      }
-
-      let fbApp = null;
-      let fbAuth = null;
-      let fbDb = null;
-      let fbUser = null;
-      let fbReadyPromise = null;
-
-      async function initFirebaseBackend() {
-        if (!firebaseConfig || !firebaseConfig.apiKey) {
-          document.getElementById('net-status-pill').textContent = 'SOLO / LOCAL MODE';
-          return null;
-        }
-        try {
-          fbApp = initializeApp(firebaseConfig);
-          fbAuth = getAuth(fbApp);
-          fbDb = getFirestore(fbApp);
-
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(fbAuth, __initial_auth_token);
-          } else {
-            await signInAnonymously(fbAuth);
-          }
-          fbUser = fbAuth.currentUser;
-          document.getElementById('net-status-pill').textContent = 'FIREBASE 4P READY';
-          return fbUser;
-        } catch (err) {
-          console.warn('Firebase init fallback to solo mode:', err);
-          document.getElementById('net-status-pill').textContent = 'OFFLINE SOLO MODE';
-          return null;
-        }
-      }
-
-      fbReadyPromise = initFirebaseBackend();
 
       // ------------------------------------------------------------------------
       // 1. CONSTANTS & TRUE 1X ASTRONOMICAL / ORBITAL PHYSICS CONSTANTS
@@ -228,49 +419,59 @@
       const BOOST_REGEN_RATE = 22.0;
       const BOOST_REGEN_DELAY = 0.4;
 
-      const MAX_PLAYERS_PER_ROOM = 4;
-      const SUIT_PALETTE = [
-        { name: 'Cyan', hex: 0x38bdf8, css: '#38bdf8' },
-        { name: 'Orange', hex: 0xfb923c, css: '#fb923c' },
-        { name: 'Lime', hex: 0x4ade80, css: '#4ade80' },
-        { name: 'Purple', hex: 0xc084fc, css: '#c084fc' }
-      ];
-
       // True 1x Astronomical Constants
       const EARTH_REAL_RADIUS_KM = 6371.0;
       const EARTH_GM_KM3_S2 = 398600.4418;
-      const OMEGA_EARTH_1X = (2.0 * Math.PI) / 86164.09;
-      const OMEGA_ORBIT_1X = (2.0 * Math.PI) / 31558149.5;
-      const EARTH_ORBIT_SPEED_KM_S = 29.78;
-      const OMEGA_MOON_1X = (2.0 * Math.PI) / 2360591.5;
+      const OMEGA_EARTH_1X = (2.0 * Math.PI) / 86164.09;     // Sidereal day: 23h 56m 04s
+      const OMEGA_ORBIT_1X = (2.0 * Math.PI) / 31558149.5;   // Sidereal year: 365.256 days
+      const EARTH_ORBIT_SPEED_KM_S = 29.78;                  // 107,208 km/h
+      const OMEGA_MOON_1X = (2.0 * Math.PI) / 2360591.5;     // Sidereal lunar month: 27.32 days
 
       const SUN_DISTANCE = 315.0;
       const SUN_POS = new THREE.Vector3(175, 64, -245).normalize().multiplyScalar(SUN_DISTANCE);
       const SUN_RADIUS = 16.5;
 
-      // Deterministic Seeded PRNG (so all 4 players in the same room see identical orbits)
-      function createSeededRandom(seedStr) {
-        let h = 2166136261 >>> 0;
-        const s = String(seedStr || '1024');
-        for (let i = 0; i < s.length; i++) {
-          h ^= s.charCodeAt(i);
-          h = Math.imul(h, 16777619);
-        }
-        return function () {
-          h += 0x6D2B79F5;
-          let t = Math.imul(h ^ (h >>> 15), 1 | h);
-          t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-
-      let seededRng = createSeededRandom('1024');
-
       // ------------------------------------------------------------------------
       // 2. BILINGUAL DICTIONARY (KO / EN)
       // ------------------------------------------------------------------------
       const I18N = {
-// ... existing code ...
+        ko: {
+          scoreTitle: '수거 포인트',
+          collectedTitle: '수거 잔해',
+          timerTitle: '남은 시간',
+          physicsTitle: '⏱ 천체·궤도 실제 속도 & 배속',
+          realTelemetry: '자전 1,674km/h · 공전 29.78km/s · 위성 7.67km/s (27,600km/h)',
+          orbitDistPrefix: '공전',
+          modeEndless: '무한 청소',
+          modeTimed: '120초 도전',
+          geoBtn: '국경·지명',
+          viewThird: '3인칭',
+          viewFirst: '1인칭 EVA',
+          vrEnter: 'VR 입장',
+          vrExit: 'VR 종료',
+          boostTitle: '부스터',
+          touchUp: '상승',
+          touchDown: '하강',
+          touchBoost: '부스터',
+          touchCollect: '수거',
+          collectOutOfRange: '수거 범위 밖 (접근 필요)',
+          collectReadyPrefix: '수거 가능! ',
+          nearestPrefix: '최근접:',
+          targetReadyPrefix: '목표 포착:',
+          scanning: '주변 우주 쓰레기 탐색 중...',
+          modalTitle: '🛰️ 궤도 청소부: 스타링크 & 우주 쓰레기 수거 작전',
+          modalDesc: '지구 저궤도를 실제 케플러 속도(초속 7.67km)로 공전하는 스타링크 위성 열차와 우주 쓰레기를 부스터 유영과 트랙터 빔으로 수거하세요! 대한민국·세계 국경선과 태양계 행성·은하가 정밀하게 구현되어 있습니다.',
+          startBtn: '🚀 유영 작전 시작하기 (1인 플레이)',
+          retryBtn: '🔄 다시 도전하기',
+          timedEndTitle: '⏱️ 120초 궤도 청소 작전 종료!',
+          timedEndDesc: '제한 시간 내에 수거한 우주 쓰레기 최종 성과입니다.',
+          collectedUnit: '개 수거 완료',
+          toastShield: '⚠️ 대기권 재진입 경고! 보호막이 기체를 궤도로 밀어냅니다.',
+          toastGeoOn: '🗺️ 대륙·국가 경계선 및 3D 지명 라벨 표시',
+          toastGeoOff: '🌍 국경선 및 지명 라벨 숨김',
+          toastOutOfRange: '📡 목표물이 수거 사거리 밖에 있습니다. 더 가까이 유영하세요!',
+          toastTouchOn: '🎮 가상 터치 패드 활성화',
+          toastTouchOff: '🎮 가상 터치 패드 숨김',
           toastSoundOn: '🔊 우주 효과음 켜짐',
           toastSoundOff: '🔇 음소거됨',
           toastNoVR: '🥽 WebXR을 지원하지 않는 브라우저입니다. 메타 퀘스트 3 브라우저로 접속해 주세요.',
@@ -283,7 +484,42 @@
           }
         },
         en: {
-// ... existing code ...
+          scoreTitle: 'SWEEP POINTS',
+          collectedTitle: 'COLLECTED',
+          timerTitle: 'TIME LEFT',
+          physicsTitle: '⏱ TRUE 1X CELESTIAL & ORBITAL SPEEDS',
+          realTelemetry: 'Rot 1,674km/h · Orbit 29.78km/s · Sat 7.67km/s (27,600km/h)',
+          orbitDistPrefix: 'Orbit',
+          modeEndless: 'Endless',
+          modeTimed: '120s Rush',
+          geoBtn: 'Borders',
+          viewThird: '3rd Person',
+          viewFirst: '1st EVA',
+          vrEnter: 'Enter VR',
+          vrExit: 'Exit VR',
+          boostTitle: 'BOOSTER',
+          touchUp: 'UP',
+          touchDown: 'DOWN',
+          touchBoost: 'BOOST',
+          touchCollect: 'GRAB',
+          collectOutOfRange: 'Out of Range (Fly Closer)',
+          collectReadyPrefix: 'GRAB READY! ',
+          nearestPrefix: 'Nearest:',
+          targetReadyPrefix: 'Locked:',
+          scanning: 'Scanning Low Earth Orbit...',
+          modalTitle: '🛰️ Orbital Debris Sweeper: Starlink & Space Cleanup',
+          modalDesc: 'Fly through Low Earth Orbit at true Keplerian speeds (7.67 km/s) to capture Starlink satellite trains and orbital debris with your booster and plasma tractor beam!',
+          startBtn: '🚀 Launch Solo EVA Mission',
+          retryBtn: '🔄 Play Again',
+          timedEndTitle: '⏱️ 120-Second Mission Complete!',
+          timedEndDesc: 'Here is your final orbital cleanup performance report.',
+          collectedUnit: 'items swept',
+          toastShield: '⚠️ Atmospheric Entry Alert! Repulsion shield engaged.',
+          toastGeoOn: '🗺️ Continental & Country Borders + 3D Labels Enabled',
+          toastGeoOff: '🌍 Country Borders & Labels Hidden',
+          toastOutOfRange: '📡 Target out of tractor range. Fly closer!',
+          toastTouchOn: '🎮 Touch Controls Enabled',
+          toastTouchOff: '🎮 Touch Controls Hidden',
           toastSoundOn: '🔊 Space Audio Enabled',
           toastSoundOff: '🔇 Audio Muted',
           toastNoVR: '🥽 WebXR not detected. Open in Meta Quest 3 browser for VR mode.',
@@ -306,10 +542,9 @@
       ];
 
       // ------------------------------------------------------------------------
-      // 3. GAME STATE & MULTIPLAYER STATE
+      // 3. GAME STATE (PURE SINGLE-PLAYER)
       // ------------------------------------------------------------------------
       const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-      const defaultNick = `청소부_${Math.floor(1000 + Math.random() * 9000)}`;
 
       const state = {
         lang: 'ko',
@@ -334,22 +569,1073 @@
         lockedDebris: null,
         nearestDebris: null,
         nearestDist: Infinity,
-        shieldFlash: 0,
-        // Multiplayer properties
-        multiActive: false,
-        roomCode: '1024',
-        nickname: defaultNick,
-        deviceBadge: isTouchDevice ? 'Mobile' : 'PC',
-        suitIndex: 0,
-        epochSec: 0
+        shieldFlash: 0
       };
 
       const player = {
-// ... existing code ...
+        velocity: new THREE.Vector3(),
+        yaw: 0.25,
+        pitch: -0.06,
+        targetYaw: 0.25,
+        targetPitch: -0.06
+      };
+
+      const input = {
+        keys: {},
+        joyX: 0,
+        joyY: 0,
+        touchUp: false,
+        touchDown: false,
+        touchBoost: false,
+        vrBoost: false
+      };
+
       // ------------------------------------------------------------------------
-      // 10. ARTICULATED 3D EVA ASTRONAUT CHARACTER & BOOSTER PLUMES
+      // 4. WEB AUDIO API SYNTHESIZER (ZERO EXTERNAL SOUND URLS)
       // ------------------------------------------------------------------------
-      function createAstronaut(suitHex = 0x38bdf8) {
+      class SpaceAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.boostOsc = null;
+          this.boostGain = null;
+        }
+        unlock() {
+          if (!state.soundEnabled) return;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        playTractorBeam() {
+          if (!state.soundEnabled) return;
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(540, now + 0.26);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        }
+        playCollectSuccess(combo) {
+          if (!state.soundEnabled) return;
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const baseFreq = 523.25 * Math.pow(1.06, Math.min(8, combo - 1));
+          [1, 1.25, 1.5].forEach((mult, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(baseFreq * mult, now + idx * 0.045);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.045);
+            gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.045 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.26);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.045);
+            osc.stop(now + idx * 0.045 + 0.28);
+          });
+        }
+        playShieldWarn() {
+          if (!state.soundEnabled) return;
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(165, now);
+          osc.frequency.linearRampToValueAtTime(115, now + 0.2);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+        updateBoosterHum(active) {
+          if (!state.soundEnabled || !this.ctx) {
+            if (this.boostGain && this.ctx) {
+              this.boostGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
+            }
+            return;
+          }
+          if (active && !this.boostOsc) {
+            this.boostOsc = this.ctx.createOscillator();
+            this.boostGain = this.ctx.createGain();
+            this.boostOsc.type = 'sawtooth';
+            this.boostOsc.frequency.value = 68;
+            this.boostGain.gain.value = 0.0001;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 210;
+            this.boostOsc.connect(filter);
+            filter.connect(this.boostGain);
+            this.boostGain.connect(this.ctx.destination);
+            this.boostOsc.start();
+          }
+          if (this.boostGain) {
+            const target = active ? 0.065 : 0.0001;
+            this.boostGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+          }
+        }
+      }
+
+      const audio = new SpaceAudioEngine();
+
+      // ------------------------------------------------------------------------
+      // 5. THREE.JS SCENE, RENDERER, PLAYER RIG & LIGHTING
+      // ------------------------------------------------------------------------
+      const container = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 2200);
+      const playerRig = new THREE.Group();
+      playerRig.position.set(0, 2.2, SPAWN_ALT);
+      playerRig.add(camera);
+      scene.add(playerRig);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0x283a5e, 0.55);
+      scene.add(ambientLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 2.55);
+      sunLight.position.copy(SUN_POS);
+      scene.add(sunLight);
+
+      const earthBounceLight = new THREE.HemisphereLight(0x7dd3fc, 0x0c4a6e, 0.38);
+      scene.add(earthBounceLight);
+
+      // ------------------------------------------------------------------------
+      // 6. HIGH-PRECISION EARTH (2048x1024 CONTINENTS, BORDERS, NIGHT LIGHTS, CLOUDS)
+      // ------------------------------------------------------------------------
+      function latLonToUV(lat, lon, w, h) {
+        const u = ((lon + 180) / 360) * w;
+        const v = ((90 - lat) / 180) * h;
+        return [u, v];
+      }
+
+      function latLonToVec3(lat, lon, radius) {
+        const phi = THREE.MathUtils.degToRad(90 - lat);
+        const theta = THREE.MathUtils.degToRad(lon + 180);
+        return new THREE.Vector3(
+          -radius * Math.sin(phi) * Math.cos(theta),
+          radius * Math.cos(phi),
+          radius * Math.sin(phi) * Math.sin(theta)
+        );
+      }
+
+      // Detailed continent & country polygons [lat, lon]
+      const GEO_POLYGONS = [
+        {
+          id: 'south_korea',
+          nameKo: '대한민국',
+          nameEn: 'South Korea',
+          tier: 'korea',
+          labelLat: 36.4,
+          labelLon: 127.9,
+          borderColor: '#fde047',
+          fillColor: '#4d7c0f',
+          coords: [
+            [38.3, 125.7], [38.6, 128.3], [37.5, 129.1], [35.1, 129.0],
+            [34.4, 126.5], [35.8, 126.1], [37.4, 126.6]
+          ]
+        },
+        {
+          id: 'jeju',
+          nameKo: '',
+          nameEn: '',
+          tier: 'korea',
+          borderColor: '#fde047',
+          fillColor: '#4d7c0f',
+          coords: [[33.5, 126.2], [33.5, 126.9], [33.2, 126.8], [33.2, 126.2]]
+        },
+        {
+          id: 'north_korea',
+          nameKo: '',
+          nameEn: '',
+          tier: 'country',
+          borderColor: '#94a3b8',
+          fillColor: '#3f6212',
+          coords: [
+            [42.8, 130.4], [41.5, 128.1], [40.1, 124.4], [38.3, 125.7],
+            [38.6, 128.3], [39.9, 127.6], [41.8, 129.8]
+          ]
+        },
+        {
+          id: 'japan',
+          nameKo: '일본',
+          nameEn: 'Japan',
+          tier: 'country',
+          labelLat: 36.2,
+          labelLon: 138.2,
+          borderColor: '#f8fafc',
+          fillColor: '#3f6212',
+          coords: [
+            [45.3, 141.7], [43.2, 145.4], [41.4, 140.9], [38.3, 141.0],
+            [35.0, 139.8], [33.5, 135.8], [31.3, 130.6], [33.6, 130.3],
+            [35.5, 133.2], [37.5, 137.2], [40.5, 139.9], [43.5, 141.3]
+          ]
+        },
+        {
+          id: 'china',
+          nameKo: '중국',
+          nameEn: 'China',
+          tier: 'country',
+          labelLat: 35.0,
+          labelLon: 103.5,
+          borderColor: '#f8fafc',
+          fillColor: '#4d7c0f',
+          coords: [
+            [53.3, 121.5], [48.2, 134.6], [42.8, 130.4], [40.1, 124.4],
+            [39.0, 117.8], [35.2, 119.5], [31.2, 121.8], [24.5, 118.2],
+            [21.5, 108.2], [22.5, 100.2], [28.0, 97.2], [28.2, 86.8],
+            [32.5, 78.8], [39.5, 74.0], [44.5, 80.2], [49.1, 87.6],
+            [43.5, 96.5], [42.0, 106.0], [45.0, 112.0], [49.8, 117.5]
+          ]
+        },
+        {
+          id: 'russia',
+          nameKo: '러시아',
+          nameEn: 'Russia',
+          tier: 'country',
+          labelLat: 61.5,
+          labelLon: 96.0,
+          borderColor: '#f8fafc',
+          fillColor: '#365314',
+          coords: [
+            [69.5, 31.2], [68.5, 44.0], [70.2, 60.0], [73.5, 82.0],
+            [76.5, 104.0], [72.5, 128.0], [70.5, 158.0], [66.0, 179.0],
+            [60.0, 165.0], [52.0, 158.0], [59.5, 143.0], [53.5, 140.5],
+            [48.2, 134.6], [53.3, 121.5], [49.8, 117.5], [49.1, 87.6],
+            [51.5, 78.0], [51.0, 55.0], [44.5, 40.0], [52.0, 32.0], [60.0, 29.5]
+          ]
+        },
+        {
+          id: 'europe',
+          nameKo: '유럽',
+          nameEn: 'Europe',
+          tier: 'continent',
+          labelLat: 50.2,
+          labelLon: 13.5,
+          borderColor: '#cbd5e1',
+          fillColor: '#4d7c0f',
+          coords: [
+            [71.0, 25.8], [63.5, 10.2], [58.0, 7.0], [53.5, 6.5],
+            [48.5, -4.5], [43.5, -8.8], [36.8, -6.0], [38.0, 15.5],
+            [40.5, 18.2], [37.5, 23.8], [41.2, 29.0], [46.5, 31.0],
+            [52.0, 32.0], [60.0, 29.5], [69.5, 31.2]
+          ]
+        },
+        {
+          id: 'india_seasia',
+          nameKo: '아시아',
+          nameEn: 'Asia',
+          tier: 'continent',
+          labelLat: 22.5,
+          labelLon: 79.0,
+          borderColor: '#cbd5e1',
+          fillColor: '#65a30d',
+          coords: [
+            [32.5, 78.8], [28.2, 86.8], [28.0, 97.2], [22.5, 100.2],
+            [21.5, 108.2], [12.5, 109.2], [1.4, 103.8], [16.5, 97.5],
+            [22.0, 89.0], [8.2, 77.5], [22.5, 69.0], [28.0, 62.0],
+            [26.0, 56.0], [13.0, 44.0], [29.5, 35.0], [36.5, 36.0],
+            [41.2, 29.0], [44.5, 40.0], [51.0, 55.0], [51.5, 78.0],
+            [44.5, 80.2], [39.5, 74.0]
+          ]
+        },
+        {
+          id: 'usa_main',
+          nameKo: '미국',
+          nameEn: 'USA',
+          tier: 'country',
+          labelLat: 39.5,
+          labelLon: -98.5,
+          borderColor: '#f8fafc',
+          fillColor: '#4d7c0f',
+          coords: [
+            [48.8, -124.5], [49.0, -95.0], [47.5, -84.0], [45.0, -74.5],
+            [44.5, -67.0], [35.2, -75.5], [25.4, -80.3], [29.8, -84.5],
+            [29.5, -94.8], [26.0, -97.2], [31.8, -106.5], [32.6, -117.1],
+            [37.8, -122.5], [44.0, -124.1]
+          ]
+        },
+        {
+          id: 'alaska',
+          nameKo: '',
+          nameEn: '',
+          tier: 'country',
+          borderColor: '#f8fafc',
+          fillColor: '#3f6212',
+          coords: [
+            [71.0, -156.5], [69.5, -141.0], [60.2, -141.0], [58.5, -152.5],
+            [55.0, -163.0], [61.5, -166.0], [66.5, -164.0]
+          ]
+        },
+        {
+          id: 'north_america',
+          nameKo: '북아메리카',
+          nameEn: 'North America',
+          tier: 'continent',
+          labelLat: 55.0,
+          labelLon: -106.0,
+          borderColor: '#cbd5e1',
+          fillColor: '#3f6212',
+          coords: [
+            [69.5, -141.0], [72.0, -125.0], [70.0, -85.0], [62.0, -65.0],
+            [47.0, -53.0], [44.5, -67.0], [45.0, -74.5], [47.5, -84.0],
+            [49.0, -95.0], [48.8, -124.5], [60.2, -141.0]
+          ]
+        },
+        {
+          id: 'central_america',
+          nameKo: '',
+          nameEn: '',
+          tier: 'continent',
+          borderColor: '#cbd5e1',
+          fillColor: '#65a30d',
+          coords: [
+            [32.6, -117.1], [31.8, -106.5], [26.0, -97.2], [21.5, -87.0],
+            [15.0, -83.5], [8.5, -78.0], [9.5, -84.0], [16.5, -99.0],
+            [23.0, -106.5]
+          ]
+        },
+        {
+          id: 'greenland',
+          nameKo: '',
+          nameEn: '',
+          tier: 'continent',
+          borderColor: '#e2e8f0',
+          fillColor: '#e2e8f0',
+          coords: [
+            [83.0, -35.0], [76.5, -18.5], [65.5, -37.5], [60.2, -44.5],
+            [69.0, -53.5], [78.0, -70.0]
+          ]
+        },
+        {
+          id: 'south_america',
+          nameKo: '남아메리카',
+          nameEn: 'South America',
+          tier: 'continent',
+          labelLat: -14.0,
+          labelLon: -58.0,
+          borderColor: '#cbd5e1',
+          fillColor: '#4d7c0f',
+          coords: [
+            [11.5, -72.0], [6.5, -58.0], [-1.5, -48.5], [-7.5, -35.0],
+            [-23.0, -43.2], [-34.5, -53.5], [-54.8, -67.5], [-52.0, -74.5],
+            [-33.0, -71.6], [-18.5, -70.4], [-5.0, -81.2], [4.5, -77.5]
+          ]
+        },
+        {
+          id: 'africa',
+          nameKo: '아프리카',
+          nameEn: 'Africa',
+          tier: 'continent',
+          labelLat: 6.5,
+          labelLon: 21.5,
+          borderColor: '#cbd5e1',
+          fillColor: '#854d0e',
+          coords: [
+            [35.8, -5.8], [37.2, 10.2], [31.5, 32.3], [12.5, 43.5],
+            [11.8, 51.2], [-4.0, 39.6], [-15.0, 40.5], [-26.0, 32.6],
+            [-34.8, 20.0], [-28.5, 16.4], [-12.0, 13.6], [4.2, 9.6],
+            [5.5, -4.0], [14.7, -17.4], [27.5, -13.2]
+          ]
+        },
+        {
+          id: 'oceania',
+          nameKo: '오세아니아',
+          nameEn: 'Oceania',
+          tier: 'continent',
+          labelLat: -25.0,
+          labelLon: 134.5,
+          borderColor: '#cbd5e1',
+          fillColor: '#a16207',
+          coords: [
+            [-12.0, 131.0], [-11.0, 142.2], [-27.5, 153.2], [-38.2, 146.5],
+            [-35.0, 136.0], [-32.0, 126.0], [-34.5, 115.2], [-22.0, 114.0],
+            [-15.0, 124.5]
+          ]
+        },
+        {
+          id: 'antarctica',
+          nameKo: '남극',
+          nameEn: 'Antarctica',
+          tier: 'continent',
+          labelLat: -81.0,
+          labelLon: 0.0,
+          borderColor: '#e2e8f0',
+          fillColor: '#f1f5f9',
+          coords: [
+            [-70.0, -175.0], [-68.0, -120.0], [-65.0, -60.0], [-70.0, 0.0],
+            [-67.5, 60.0], [-66.5, 120.0], [-71.0, 175.0], [-89.5, 175.0],
+            [-89.5, -175.0]
+          ]
+        }
+      ];
+
+      function buildHighResEarthTextures() {
+        const w = 2048;
+        const h = 1024;
+
+        // 1. Albedo / Continents / Borders Canvas
+        const colorCanvas = document.createElement('canvas');
+        colorCanvas.width = w;
+        colorCanvas.height = h;
+        const ctx = colorCanvas.getContext('2d');
+
+        // Deep Ocean Gradient
+        const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+        oceanGrad.addColorStop(0.0, '#072448');
+        oceanGrad.addColorStop(0.22, '#0a3d75');
+        oceanGrad.addColorStop(0.5, '#0c5296');
+        oceanGrad.addColorStop(0.78, '#0a3d75');
+        oceanGrad.addColorStop(1.0, '#072448');
+        ctx.fillStyle = oceanGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle Lat/Lon Graticule Grid
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.08)';
+        ctx.lineWidth = 1;
+        for (let lon = -150; lon <= 180; lon += 30) {
+          const [x] = latLonToUV(0, lon, w, h);
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let lat = -60; lat <= 60; lat += 30) {
+          const [, y] = latLonToUV(lat, 0, w, h);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        // 2. Specular Map Canvas (Oceans glint, Land matte)
+        const specCanvas = document.createElement('canvas');
+        specCanvas.width = w;
+        specCanvas.height = h;
+        const sctx = specCanvas.getContext('2d');
+        sctx.fillStyle = '#c8c8c8';
+        sctx.fillRect(0, 0, w, h);
+
+        // 3. Night City Lights Canvas
+        const nightCanvas = document.createElement('canvas');
+        nightCanvas.width = w;
+        nightCanvas.height = h;
+        const nctx = nightCanvas.getContext('2d');
+        nctx.fillStyle = '#000000';
+        nctx.fillRect(0, 0, w, h);
+
+        // Draw Landmasses & Borders
+        for (const poly of GEO_POLYGONS) {
+          ctx.beginPath();
+          sctx.beginPath();
+          poly.coords.forEach(([lat, lon], i) => {
+            const [u, v] = latLonToUV(lat, lon, w, h);
+            if (i === 0) {
+              ctx.moveTo(u, v);
+              sctx.moveTo(u, v);
+            } else {
+              ctx.lineTo(u, v);
+              sctx.lineTo(u, v);
+            }
+          });
+          ctx.closePath();
+          sctx.closePath();
+
+          // Shallow coastal shelf glow
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+          ctx.lineWidth = 10;
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = poly.fillColor;
+          ctx.fill();
+
+          ctx.strokeStyle = poly.borderColor;
+          ctx.lineWidth = poly.tier === 'korea' ? 2.6 : 1.7;
+          ctx.stroke();
+
+          // Land is non-specular
+          sctx.fillStyle = '#181818';
+          sctx.fill();
+        }
+
+        // Golden 38th Parallel / DMZ line on Korean Peninsula
+        const [dmzX1, dmzY1] = latLonToUV(37.95, 125.6, w, h);
+        const [dmzX2, dmzY2] = latLonToUV(38.62, 128.35, w, h);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(dmzX1, dmzY1);
+        ctx.lineTo(dmzX2, dmzY2);
+        ctx.stroke();
+
+        // Populate Nighttime Urban Clusters
+        const cityHubs = [
+          [37.56, 126.97, 16], // Seoul
+          [35.17, 129.07, 10], // Busan
+          [35.68, 139.76, 16], // Tokyo
+          [34.69, 135.50, 12], // Osaka
+          [39.90, 116.40, 18], // Beijing
+          [31.23, 121.47, 18], // Shanghai
+          [23.12, 113.26, 15], // Guangzhou
+          [28.61, 77.20, 17],  // Delhi
+          [19.07, 72.87, 14],  // Mumbai
+          [51.50, -0.12, 16],  // London
+          [48.85, 2.35, 16],   // Paris
+          [52.52, 13.40, 15],  // Berlin
+          [41.90, 12.49, 13],  // Rome
+          [55.75, 37.61, 17],  // Moscow
+          [30.04, 31.23, 15],  // Cairo
+          [-26.20, 28.04, 12], // Johannesburg
+          [40.71, -74.00, 19], // New York
+          [41.87, -87.62, 15], // Chicago
+          [34.05, -118.24, 16],// Los Angeles
+          [29.76, -95.36, 14], // Houston
+          [-23.55, -46.63, 15],// Sao Paulo
+          [-34.60, -58.38, 13],// Buenos Aires
+          [-33.86, 151.20, 12] // Sydney
+        ];
+
+        nctx.fillStyle = '#fde047';
+        for (const [clat, clon, spread] of cityHubs) {
+          const [cx, cy] = latLonToUV(clat, clon, w, h);
+          const grad = nctx.createRadialGradient(cx, cy, 0.5, cx, cy, spread);
+          grad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+          grad.addColorStop(0.45, 'rgba(251, 191, 36, 0.45)');
+          grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          nctx.fillStyle = grad;
+          nctx.beginPath();
+          nctx.arc(cx, cy, spread, 0, Math.PI * 2);
+          nctx.fill();
+        }
+
+        return {
+          colorTex: new THREE.CanvasTexture(colorCanvas),
+          specTex: new THREE.CanvasTexture(specCanvas),
+          nightTex: new THREE.CanvasTexture(nightCanvas)
+        };
+      }
+
+      function buildCloudTexture() {
+        const w = 1024;
+        const h = 512;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        for (let i = 0; i < 240; i++) {
+          const x = Math.random() * w;
+          const y = Math.random() * h;
+          const rx = 18 + Math.random() * 58;
+          const ry = 5 + Math.random() * 16;
+          const grad = ctx.createRadialGradient(x, y, 1, x, y, rx);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0.44)');
+          grad.addColorStop(0.6, 'rgba(241, 245, 249, 0.18)');
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, (Math.random() - 0.5) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      const earthMaps = buildHighResEarthTextures();
+      const cloudTex = buildCloudTexture();
+
+      // Earth Axial Tilt Root (23.44 deg)
+      const earthTiltGroup = new THREE.Group();
+      earthTiltGroup.rotation.z = THREE.MathUtils.degToRad(23.44);
+      scene.add(earthTiltGroup);
+
+      // Rotating Earth Group (Start facing East Asia / Korea toward camera)
+      const earthGroup = new THREE.Group();
+      earthGroup.rotation.y = THREE.MathUtils.degToRad(-38);
+      earthTiltGroup.add(earthGroup);
+
+      const earthMat = new THREE.MeshPhongMaterial({
+        map: earthMaps.colorTex,
+        specularMap: earthMaps.specTex,
+        specular: new THREE.Color(0x93c5fd),
+        shininess: 32,
+        bumpMap: earthMaps.colorTex,
+        bumpScale: 0.08
+      });
+      const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_RADIUS, 72, 54), earthMat);
+      earthGroup.add(earthMesh);
+
+      // Nighttime City Lights Additive Shell (Masked on sunlit side via custom shader)
+      const nightMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uNightMap: { value: earthMaps.nightTex },
+          uSunDir: { value: SUN_POS.clone().normalize() }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          void main() {
+            vUv = uv;
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uNightMap;
+          uniform vec3 uSunDir;
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          void main() {
+            float ndotl = dot(normalize(vWorldNormal), normalize(uSunDir));
+            float nightFactor = smoothstep(0.15, -0.25, ndotl);
+            vec4 lights = texture2D(uNightMap, vUv);
+            gl_FragColor = vec4(lights.rgb * nightFactor * 1.45, lights.a * nightFactor);
+          }
+        `,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const nightMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_RADIUS + 0.02, 64, 48), nightMat);
+      earthGroup.add(nightMesh);
+
+      // Rotating Cloud Layer
+      const cloudMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(CLOUD_RADIUS, 64, 48),
+        new THREE.MeshLambertMaterial({
+          map: cloudTex,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false
+        })
+      );
+      earthGroup.add(cloudMesh);
+
+      // Fresnel Atmospheric Scattering Halo
+      const atmoMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uSunDir: { value: SUN_POS.clone().normalize() }
+        },
+        vertexShader: `
+          varying vec3 vNormal;
+          varying vec3 vWorldNormal;
+          varying vec3 vViewPosition;
+          void main() {
+            vNormal = normalize(normalMatrix * normal);
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            vViewPosition = -mvPosition.xyz;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uSunDir;
+          varying vec3 vNormal;
+          varying vec3 vWorldNormal;
+          varying vec3 vViewPosition;
+          void main() {
+            vec3 viewDir = normalize(vViewPosition);
+            float fresnel = pow(1.0 - max(dot(vNormal, viewDir), 0.0), 3.1);
+            float sunSide = smoothstep(-0.35, 0.55, dot(normalize(vWorldNormal), normalize(uSunDir)));
+            vec3 dayGlow = vec3(0.22, 0.68, 1.0);
+            vec3 duskGlow = vec3(0.95, 0.45, 0.2);
+            float twilight = smoothstep(0.35, -0.1, abs(dot(normalize(vWorldNormal), normalize(uSunDir))));
+            vec3 col = mix(dayGlow, duskGlow, twilight * 0.35);
+            gl_FragColor = vec4(col, fresnel * (0.28 + 0.62 * sunSide));
+          }
+        `,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        side: THREE.FrontSide,
+        depthWrite: false
+      });
+      const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(ATMO_RADIUS, 64, 48), atmoMat);
+      earthGroup.add(atmoMesh);
+
+      // 3D Raised Country Borders & Horizon-Occluded Geo Labels
+      const geoGroup = new THREE.Group();
+      earthGroup.add(geoGroup);
+      const geoLabelsLayer = document.getElementById('geo-labels-layer');
+      const geoLabelRecords = [];
+
+      function build3DBordersAndLabels() {
+        for (const poly of GEO_POLYGONS) {
+          const pts = poly.coords.map(([lat, lon]) => latLonToVec3(lat, lon, EARTH_RADIUS + 0.04));
+          pts.push(pts[0].clone());
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+          const lineMat = new THREE.LineBasicMaterial({
+            color: poly.tier === 'korea' ? 0xfde047 : 0xbae6fd,
+            transparent: true,
+            opacity: poly.tier === 'korea' ? 0.95 : 0.55
+          });
+          geoGroup.add(new THREE.Line(lineGeo, lineMat));
+
+          if (poly.nameKo && typeof poly.labelLat === 'number') {
+            const anchor = new THREE.Object3D();
+            anchor.position.copy(latLonToVec3(poly.labelLat, poly.labelLon, EARTH_RADIUS + 0.48));
+            geoGroup.add(anchor);
+
+            const el = document.createElement('div');
+            el.className = `geo-label ${poly.tier === 'korea' ? 'korea' : poly.tier === 'continent' ? 'continent' : ''}`;
+            el.textContent = poly.nameKo;
+            geoLabelsLayer.appendChild(el);
+
+            geoLabelRecords.push({
+              poly,
+              anchor,
+              el
+            });
+          }
+        }
+
+        // Golden 3D 38th Parallel / DMZ line
+        const dmzPts = [
+          latLonToVec3(37.95, 125.6, EARTH_RADIUS + 0.055),
+          latLonToVec3(38.62, 128.35, EARTH_RADIUS + 0.055)
+        ];
+        geoGroup.add(
+          new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(dmzPts),
+            new THREE.LineBasicMaterial({ color: 0xfacc15 })
+          )
+        );
+      }
+      build3DBordersAndLabels();
+
+      const _geoWorldPos = new THREE.Vector3();
+      const _geoNormal = new THREE.Vector3();
+      const _geoToCam = new THREE.Vector3();
+      const _geoProj = new THREE.Vector3();
+
+      function updateGeoLabels() {
+        if (!state.geoVisible || state.inVR) {
+          geoLabelsLayer.style.display = 'none';
+          return;
+        }
+        geoLabelsLayer.style.display = 'block';
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        for (const rec of geoLabelRecords) {
+          rec.anchor.getWorldPosition(_geoWorldPos);
+          _geoNormal.copy(_geoWorldPos).normalize();
+          _geoToCam.subVectors(camera.position, _geoWorldPos).normalize();
+
+          // Horizon occlusion: hide labels on far side of Earth so they never bleed through
+          const facing = _geoNormal.dot(_geoToCam);
+          if (facing < 0.14) {
+            rec.el.style.display = 'none';
+            continue;
+          }
+
+          _geoProj.copy(_geoWorldPos).project(camera);
+          if (_geoProj.z > 1 || _geoProj.z < -1) {
+            rec.el.style.display = 'none';
+            continue;
+          }
+
+          const sx = (_geoProj.x * 0.5 + 0.5) * w;
+          const sy = (-_geoProj.y * 0.5 + 0.5) * h;
+          if (sx < -60 || sx > w + 60 || sy < -30 || sy > h + 30) {
+            rec.el.style.display = 'none';
+            continue;
+          }
+
+          rec.el.style.display = 'block';
+          rec.el.style.opacity = Math.min(1, (facing - 0.14) * 3.8).toFixed(2);
+          rec.el.style.left = `${sx}px`;
+          rec.el.style.top = `${sy}px`;
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 7. SOLAR GLARE, ECLIPSE OCCLUSION & LENS FLARE SYSTEM
+      // ------------------------------------------------------------------------
+      function createRadialSpriteTex(inner, mid, outer) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 128);
+        g.addColorStop(0, inner);
+        g.addColorStop(0.35, mid);
+        g.addColorStop(0.75, outer);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const sunGroup = new THREE.Group();
+      sunGroup.position.copy(SUN_POS);
+      scene.add(sunGroup);
+
+      const sunCoreMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(SUN_RADIUS, 32, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfffbeb })
+      );
+      sunGroup.add(sunCoreMesh);
+
+      const sunCoronaSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createRadialSpriteTex('rgba(255,254,240,1)', 'rgba(253,224,71,0.72)', 'rgba(249,115,22,0.12)'),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      sunCoronaSprite.scale.set(SUN_RADIUS * 6.8, SUN_RADIUS * 6.8, 1);
+      sunGroup.add(sunCoronaSprite);
+
+      // Camera-aligned 3D Lens Flare Ghosts
+      const flareTex = createRadialSpriteTex('rgba(254,249,195,0.85)', 'rgba(56,189,248,0.35)', 'rgba(0,0,0,0)');
+      const lensFlares = [0.28, 0.52, 0.78, 1.15].map((t, idx) => {
+        const sp = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: flareTex,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+          })
+        );
+        const s = 3.5 + idx * 2.2;
+        sp.scale.set(s, s, 1);
+        sp.userData.t = t;
+        scene.add(sp);
+        return sp;
+      });
+
+      const solarGlareOverlay = document.getElementById('solar-glare-overlay');
+      const _camWorldPos = new THREE.Vector3();
+      const _camForward = new THREE.Vector3();
+      const _toSun = new THREE.Vector3();
+      const _sunProj = new THREE.Vector3();
+
+      function raySphereOccluded(origin, dir, sphereCenter, sphereRadius) {
+        const oc = new THREE.Vector3().subVectors(origin, sphereCenter);
+        const b = oc.dot(dir);
+        const c = oc.dot(oc) - sphereRadius * sphereRadius;
+        const h = b * b - c;
+        if (h < 0) return false;
+        const t = -b - Math.sqrt(h);
+        return t > 0;
+      }
+
+      function updateSolarGlareAndFlares() {
+        camera.getWorldPosition(_camWorldPos);
+        camera.getWorldDirection(_camForward);
+        _toSun.subVectors(sunGroup.position, _camWorldPos);
+        const distToSun = _toSun.length();
+        _toSun.divideScalar(distToSun);
+
+        const occludedByEarth = raySphereOccluded(_camWorldPos, _toSun, new THREE.Vector3(0, 0, 0), EARTH_RADIUS * 0.99);
+        const occludedByMoon = raySphereOccluded(_camWorldPos, _toSun, moonGroup.position, 2.6);
+        const isOccluded = occludedByEarth || occludedByMoon;
+
+        const align = Math.max(0, _camForward.dot(_toSun));
+        const glareFactor = isOccluded ? 0 : Math.pow(align, 7.5);
+
+        if (!state.inVR) {
+          solarGlareOverlay.style.opacity = (glareFactor * 0.78).toFixed(3);
+          _sunProj.copy(sunGroup.position).project(camera);
+          const sx = (_sunProj.x * 0.5 + 0.5) * 100;
+          const sy = (-_sunProj.y * 0.5 + 0.5) * 100;
+          solarGlareOverlay.style.background = `radial-gradient(circle at ${sx}% ${sy}%, rgba(255,252,235,0.92) 0%, rgba(253,224,71,0.48) 18%, rgba(251,146,60,0.18) 44%, rgba(2,6,23,0) 76%)`;
+        } else {
+          solarGlareOverlay.style.opacity = '0';
+        }
+
+        const centerAnchor = _camWorldPos.clone().addScaledVector(_camForward, 60);
+        const sunAnchor = _camWorldPos.clone().addScaledVector(_toSun, 60);
+        for (const sp of lensFlares) {
+          sp.visible = !isOccluded && align > 0.35;
+          if (sp.visible) {
+            sp.position.lerpVectors(sunAnchor, centerAnchor, sp.userData.t * 1.4);
+            sp.material.opacity = Math.pow(align, 3) * 0.55;
+          }
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 8. SOLAR SYSTEM PLANETS, MOON, ASTEROID BELT & DEEP SPACE GALAXIES
+      // ------------------------------------------------------------------------
+      const moonGroup = new THREE.Group();
+      const MOON_ORBIT_R = 54.0;
+      let moonAngle = 0.75;
+      moonGroup.position.set(Math.cos(moonAngle) * MOON_ORBIT_R, 4.5, Math.sin(moonAngle) * MOON_ORBIT_R);
+      scene.add(moonGroup);
+
+      const moonMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.7, 32, 32),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.92, metalness: 0.05 })
+      );
+      moonGroup.add(moonMesh);
+
+      const solarSystemPlanets = [];
+      function buildOuterSolarSystemAndDeepSpace() {
+        const planetSpecs = [
+          { r: 2.1, dist: 195, ang: 0.3, col: 0xa8a29e, periodDays: 88 },    // Mercury
+          { r: 3.4, dist: 235, ang: 1.9, col: 0xfde68a, periodDays: 225 },   // Venus
+          { r: 2.9, dist: 385, ang: 4.1, col: 0xea580c, periodDays: 687 },   // Mars
+          { r: 13.5, dist: 510, ang: 5.3, col: 0xfdba74, periodDays: 4333, hasMoons: true }, // Jupiter
+          { r: 11.2, dist: 640, ang: 2.7, col: 0xfef08a, periodDays: 10759, hasRings: true }, // Saturn
+          { r: 6.4, dist: 760, ang: 0.9, col: 0x67e8f9, periodDays: 30688 }, // Uranus
+          { r: 6.1, dist: 870, ang: 3.6, col: 0x3b82f6, periodDays: 60182 }  // Neptune
+        ];
+
+        for (const p of planetSpecs) {
+          const grp = new THREE.Group();
+          grp.position.set(
+            SUN_POS.x + Math.cos(p.ang) * p.dist,
+            (Math.random() - 0.5) * 18,
+            SUN_POS.z + Math.sin(p.ang) * p.dist
+          );
+          const mesh = new THREE.Mesh(
+            new THREE.SphereGeometry(p.r, 28, 28),
+            new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.78 })
+          );
+          grp.add(mesh);
+
+          if (p.hasRings) {
+            const ring = new THREE.Mesh(
+              new THREE.RingGeometry(p.r * 1.35, p.r * 2.35, 56),
+              new THREE.MeshBasicMaterial({
+                color: 0xfde68a,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.65
+              })
+            );
+            ring.rotation.x = Math.PI * 0.42;
+            grp.add(ring);
+          }
+
+          if (p.hasMoons) {
+            for (let m = 0; m < 4; m++) {
+              const gm = new THREE.Mesh(
+                new THREE.SphereGeometry(0.65, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+              );
+              const ma = m * 1.55;
+              gm.position.set(Math.cos(ma) * (p.r + 4 + m * 2.2), 0, Math.sin(ma) * (p.r + 4 + m * 2.2));
+              grp.add(gm);
+            }
+          }
+
+          scene.add(grp);
+          solarSystemPlanets.push({ grp, spec: p, angle: p.ang });
+        }
+
+        // 450 Instanced Asteroid Belt Rocks
+        const astCount = 450;
+        const astMesh = new THREE.InstancedMesh(
+          new THREE.DodecahedronGeometry(0.85, 0),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 }),
+          astCount
+        );
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < astCount; i++) {
+          const r = 435 + Math.random() * 32;
+          const a = Math.random() * Math.PI * 2;
+          dummy.position.set(
+            SUN_POS.x + Math.cos(a) * r,
+            (Math.random() - 0.5) * 14,
+            SUN_POS.z + Math.sin(a) * r
+          );
+          dummy.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+          const s = 0.6 + Math.random() * 1.6;
+          dummy.scale.set(s, s, s);
+          dummy.updateMatrix();
+          astMesh.setMatrixAt(i, dummy.matrix);
+        }
+        astMesh.instanceMatrix.needsUpdate = true;
+        scene.add(astMesh);
+
+        // 4,500-Star Milky Way Band & Deep Sky
+        const starCount = 4500;
+        const sPos = new Float32Array(starCount * 3);
+        const sCol = new Float32Array(starCount * 3);
+        const palette = [new THREE.Color(0xffffff), new THREE.Color(0xbae6fd), new THREE.Color(0xfef08a), new THREE.Color(0xe9d5ff)];
+        for (let i = 0; i < starCount; i++) {
+          const r = 950 + Math.random() * 650;
+          const theta = Math.random() * Math.PI * 2;
+          const isBand = i < 2400;
+          const phi = isBand
+            ? Math.PI * 0.5 + (Math.random() - 0.5) * 0.28
+            : Math.acos(2 * Math.random() - 1);
+          const x = r * Math.sin(phi) * Math.cos(theta);
+          const y = r * Math.cos(phi);
+          const z = r * Math.sin(phi) * Math.sin(theta);
+
+          // Tilt Milky Way galactic plane
+          sPos[i * 3] = x;
+          sPos[i * 3 + 1] = y * 0.82 - z * 0.57;
+          sPos[i * 3 + 2] = y * 0.57 + z * 0.82;
+
+          const c = palette[i % palette.length];
+          const b = 0.55 + Math.random() * 0.45;
+          sCol[i * 3] = c.r * b;
+          sCol[i * 3 + 1] = c.g * b;
+          sCol[i * 3 + 2] = c.b * b;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+        scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 2.2, vertexColors: true })));
+
+        // Distant Galaxies & Nebulae (M31 Andromeda, M51 Whirlpool, M42 Orion, M16 Eagle)
+        const deepSkyObjs = [
+          { pos: [-680, 320, -780], core: '#fef08a', halo: '#93c5fd', scale: 110 }, // M31 Andromeda
+          { pos: [620, 410, -720], core: '#fde68a', halo: '#60a5fa', scale: 85 },   // M51 Whirlpool
+          { pos: [-540, -280, -820], core: '#f472b6', halo: '#38bdf8', scale: 95 }, // M42 Orion Nebula
+          { pos: [480, -340, -840], core: '#fbbf24', halo: '#14b8a6', scale: 90 }   // M16 Eagle Nebula
+        ];
+        for (const ds of deepSkyObjs) {
+          const sp = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: createRadialSpriteTex('#ffffff', ds.core, ds.halo),
+              blending: THREE.AdditiveBlending,
+              transparent: true,
+              opacity: 0.72,
+              depthWrite: false
+            })
+          );
+          sp.position.set(ds.pos[0], ds.pos[1], ds.pos[2]);
+          sp.scale.set(ds.scale, ds.scale * 0.65, 1);
+          scene.add(sp);
+        }
+      }
+      buildOuterSolarSystemAndDeepSpace();
+
+      // ------------------------------------------------------------------------
+      // 9. ARTICULATED 3D EVA ASTRONAUT CHARACTER & BOOSTER PLUMES
+      // ------------------------------------------------------------------------
+      function createAstronaut() {
         const root = new THREE.Group();
         const suitWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.12 });
         const jointDark = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.3 });
@@ -361,8 +1647,8 @@
           metalness: 0.95
         });
         const rcsAccent = new THREE.MeshStandardMaterial({
-          color: suitHex,
-          emissive: suitHex,
+          color: 0x38bdf8,
+          emissive: 0x38bdf8,
           emissiveIntensity: 0.55,
           roughness: 0.2
         });
@@ -370,7 +1656,6 @@
         const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.6, 0.3), suitWhite);
         root.add(torso);
 
-        // Colored Team Chest/Shoulder Stripe
         const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.32), rcsAccent);
         chestStripe.position.set(0, 0.18, 0);
         torso.add(chestStripe);
@@ -404,35 +1689,194 @@
         mmu.position.set(0, 0.03, 0.25);
         root.add(mmu);
 
-        const rcsBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.26), rcsAccent);
-        rcsBar.position.set(0, 0.15, 0);
-        mmu.add(rcsBar);
-
         const flames = [];
-// ... existing code ...
+        const flameGeo = new THREE.ConeGeometry(0.065, 0.45, 10);
+        flameGeo.rotateX(Math.PI * 0.5);
+        [
+          [-0.18, 0.18],
+          [0.18, 0.18],
+          [-0.18, -0.18],
+          [0.18, -0.18]
+        ].forEach(([nx, ny]) => {
+          const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.08, 10), jointDark);
+          nozzle.rotation.x = Math.PI * 0.5;
+          nozzle.position.set(nx, ny, 0.14);
+          mmu.add(nozzle);
+
+          const flame = new THREE.Mesh(
+            flameGeo,
+            new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.85,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          flame.position.set(nx, ny, 0.36);
+          mmu.add(flame);
+          flames.push(flame);
+        });
+
+        function buildLimb(upperLen, lowerLen, rad) {
+          const pivot = new THREE.Group();
+          const upper = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.9, upperLen, 10), suitWhite);
+          upper.position.y = -upperLen * 0.5;
+          pivot.add(upper);
+
+          const lowerPivot = new THREE.Group();
+          lowerPivot.position.y = -upperLen;
+          pivot.add(lowerPivot);
+
+          const lower = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.88, rad * 0.8, lowerLen, 10), suitWhite);
+          lower.position.y = -lowerLen * 0.5;
+          lowerPivot.add(lower);
+
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.95, 10, 10), jointDark);
+          tip.position.y = -lowerLen;
+          lowerPivot.add(tip);
+
+          return { pivot, lowerPivot };
+        }
+
+        const leftArm = buildLimb(0.26, 0.24, 0.068);
+        leftArm.pivot.position.set(-0.29, 0.22, 0);
+        leftArm.pivot.rotation.set(-0.35, 0, 0.28);
+        leftArm.lowerPivot.rotation.x = -0.45;
+        root.add(leftArm.pivot);
+
+        const rightArm = buildLimb(0.26, 0.24, 0.068);
+        rightArm.pivot.position.set(0.29, 0.22, 0);
+        rightArm.pivot.rotation.set(-0.45, 0, -0.28);
+        rightArm.lowerPivot.rotation.x = -0.5;
+        root.add(rightArm.pivot);
+
+        const leftLeg = buildLimb(0.33, 0.31, 0.088);
+        leftLeg.pivot.position.set(-0.13, -0.3, 0);
+        leftLeg.pivot.rotation.set(0.18, 0, 0.08);
+        leftLeg.lowerPivot.rotation.x = 0.28;
+        root.add(leftLeg.pivot);
+
         const rightLeg = buildLimb(0.33, 0.31, 0.088);
         rightLeg.pivot.position.set(0.13, -0.3, 0);
         rightLeg.pivot.rotation.set(-0.12, 0, -0.08);
         rightLeg.lowerPivot.rotation.x = 0.22;
         root.add(rightLeg.pivot);
 
-        return { root, flames, leftArm, rightArm, leftLeg, rightLeg, rcsAccent };
+        return { root, flames, leftArm, rightArm, leftLeg, rightLeg };
       }
 
-      const astronaut = createAstronaut(SUIT_PALETTE[0].hex);
+      const astronaut = createAstronaut();
       scene.add(astronaut.root);
 
       // ------------------------------------------------------------------------
-      // 11. EXPANDED SPACE DEBRIS FLEET (95 DETERMINISTIC SEEDED OBJECTS)
+      // 10. EXPANDED SPACE DEBRIS FLEET (95 OBJECTS + STARLINK TRAINS)
       // ------------------------------------------------------------------------
       const solarCellTex = (() => {
-// ... existing code ...
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f294a';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 128; i += 16) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i, 128);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, i);
+          ctx.lineTo(128, i);
+          ctx.stroke();
+        }
+        return new THREE.CanvasTexture(c);
+      })();
+
+      function buildDebrisMesh(typeObj) {
+        const group = new THREE.Group();
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.78, roughness: 0.28 });
+        const goldFoil = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+        const panelMat = new THREE.MeshStandardMaterial({ map: solarCellTex, metalness: 0.5, roughness: 0.35 });
+
+        if (typeObj.id === 'starlink') {
+          const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.52), metalMat);
+          const array = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 1.95), panelMat);
+          array.position.set(0, 0.55, -0.65);
+          array.rotation.x = 0.28;
+          group.add(chassis, array);
+        } else if (typeObj.id === 'satellite') {
+          const bus = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.9, 12), goldFoil);
+          const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.45), panelMat);
+          wingL.position.x = -0.95;
+          const wingR = wingL.clone();
+          wingR.position.x = 0.95;
+          const dish = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.25, 14), metalMat);
+          dish.position.y = 0.55;
+          group.add(bus, wingL, wingR, dish);
+        } else if (typeObj.id === 'rocket') {
+          const stage = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.85, 16), metalMat);
+          const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.33, 0.33, 0.25, 16),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
+          );
+          band.position.y = 0.35;
+          const bell = new THREE.Mesh(
+            new THREE.ConeGeometry(0.34, 0.45, 16),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 })
+          );
+          bell.position.y = -1.05;
+          group.add(stage, band, bell);
+        } else if (typeObj.id === 'core') {
+          const core = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55, 1),
+            new THREE.MeshStandardMaterial({
+              color: 0x10b981,
+              emissive: 0x10b981,
+              emissiveIntensity: 0.85,
+              roughness: 0.2
+            })
+          );
+          const cage = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(0.75, 0),
+            new THREE.MeshBasicMaterial({ color: 0x6ee7b7, wireframe: true })
+          );
+          group.add(core, cage);
+        } else {
+          // Broken Solar Panel
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.72), panelMat);
+          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 8), metalMat);
+          strut.rotation.z = Math.PI * 0.5;
+          group.add(frame, strut);
+        }
+
+        // Beacon & Energy Ring
+        const beacon = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 10, 10),
+          new THREE.MeshBasicMaterial({ color: typeObj.color, transparent: true, opacity: 0.95 })
+        );
+        beacon.position.y = 0.75;
+        group.add(beacon);
+
+        const energyRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.95, 1.12, 24),
+          new THREE.MeshBasicMaterial({
+            color: typeObj.color,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.38
+          })
+        );
+        energyRing.rotation.x = Math.PI * 0.5;
+        group.add(energyRing);
+
+        return { group, beacon, energyRing };
+      }
+
       const debrisList = [];
-      const debrisById = new Map();
-      let nextDebrisNumericId = 1;
 
       function pickWeightedDebrisType() {
-        const r = seededRng();
+        const r = Math.random();
         let acc = 0;
         for (const t of DEBRIS_TYPES) {
           acc += t.weight;
@@ -441,85 +1885,12 @@
         return DEBRIS_TYPES[1];
       }
 
-      function createDebrisRecord(typeObj, orbitParams, isTrainMember = false, fixedId = null) {
-        const id = fixedId || `deb_${nextDebrisNumericId++}`;
-        const { group, beacon, energyRing } = buildDebrisMesh(typeObj);
-        const item = {
-          id,
-          type: typeObj,
-          mesh: group,
-          beacon,
-          energyRing,
-          orbitRadius: orbitParams.orbitRadius,
-          inclination: orbitParams.inclination,
-          ascendingNode: orbitParams.ascendingNode,
-          baseAngle: orbitParams.angle,
-          angle: orbitParams.angle,
-          angularSpeed1x: orbitParams.angularSpeed1x,
-          isTrainMember,
-          rotVel: isTrainMember
-            ? new THREE.Vector3(0.05, 0.12, 0.04)
-            : new THREE.Vector3(
-                (seededRng() - 0.5) * 0.95,
-                (seededRng() - 0.5) * 0.95,
-                (seededRng() - 0.5) * 0.95
-              ),
-          beaconPhase: seededRng() * Math.PI * 2,
-          beingCollected: false,
-          collectProgress: 0,
-          collectStartPos: new THREE.Vector3()
-        };
-
-        updateDebrisOrbitPosition(item, 0);
-        scene.add(group);
-        debrisList.push(item);
-        debrisById.set(id, item);
-        return item;
-      }
-
       function computeKeplerianAngularSpeed1x(sceneOrbitRadius) {
         const altFraction = Math.max(0, (sceneOrbitRadius - ORBIT_MIN_ALT) / (ORBIT_MAX_ALT - ORBIT_MIN_ALT));
         const realAltitudeKm = 400.0 + altFraction * 1150.0;
         const semiMajorKm = EARTH_REAL_RADIUS_KM + realAltitudeKm;
         const orbitalVelKmS = Math.sqrt(EARTH_GM_KM3_S2 / semiMajorKm);
         return orbitalVelKmS / semiMajorKm;
-      }
-
-      function spawnRandomDebris(nearStartCorridor = false, fixedId = null) {
-        const typeObj = pickWeightedDebrisType();
-        let orbitRadius = ORBIT_MIN_ALT + seededRng() * (ORBIT_MAX_ALT - ORBIT_MIN_ALT);
-        let inclination = (seededRng() - 0.5) * 2.3;
-        let ascendingNode = seededRng() * Math.PI * 2;
-        let angle = seededRng() * Math.PI * 2;
-
-        if (nearStartCorridor) {
-          orbitRadius = SPAWN_ALT + (seededRng() - 0.35) * 6.5;
-          inclination = (seededRng() - 0.5) * 0.35;
-          ascendingNode = (seededRng() - 0.5) * 0.4;
-          angle = Math.PI * 0.5 + 0.14 + seededRng() * 0.45;
-        }
-
-        const angularSpeed1x = computeKeplerianAngularSpeed1x(orbitRadius);
-        return createDebrisRecord(typeObj, { orbitRadius, inclination, ascendingNode, angle, angularSpeed1x }, false, fixedId);
-      }
-
-      function spawnStarlinkTrain(count, baseOrbit) {
-        const starlinkType = DEBRIS_TYPES[1];
-        const spacingAngle = 0.088;
-        const angularSpeed1x = computeKeplerianAngularSpeed1x(baseOrbit.orbitRadius);
-        for (let i = 0; i < count; i++) {
-          createDebrisRecord(
-            starlinkType,
-            {
-              orbitRadius: baseOrbit.orbitRadius,
-              inclination: baseOrbit.inclination,
-              ascendingNode: baseOrbit.ascendingNode,
-              angle: baseOrbit.angle - i * spacingAngle,
-              angularSpeed1x
-            },
-            true
-          );
-        }
       }
 
       function updateDebrisOrbitPosition(item, simDt) {
@@ -543,421 +1914,193 @@
         );
       }
 
-      function rebuildSeededDebrisField(seedCode) {
+      function createDebrisRecord(typeObj, orbitParams, isTrainMember = false) {
+        const { group, beacon, energyRing } = buildDebrisMesh(typeObj);
+        const item = {
+          type: typeObj,
+          mesh: group,
+          beacon,
+          energyRing,
+          orbitRadius: orbitParams.orbitRadius,
+          inclination: orbitParams.inclination,
+          ascendingNode: orbitParams.ascendingNode,
+          angle: orbitParams.angle,
+          angularSpeed1x: orbitParams.angularSpeed1x,
+          isTrainMember,
+          rotVel: isTrainMember
+            ? new THREE.Vector3(0.05, 0.12, 0.04)
+            : new THREE.Vector3(
+                (Math.random() - 0.5) * 0.95,
+                (Math.random() - 0.5) * 0.95,
+                (Math.random() - 0.5) * 0.95
+              ),
+          beaconPhase: Math.random() * Math.PI * 2,
+          beingCollected: false,
+          collectProgress: 0,
+          collectStartPos: new THREE.Vector3()
+        };
+
+        updateDebrisOrbitPosition(item, 0);
+        scene.add(group);
+        debrisList.push(item);
+        return item;
+      }
+
+      function spawnRandomDebris(nearStartCorridor = false) {
+        const typeObj = pickWeightedDebrisType();
+        let orbitRadius = ORBIT_MIN_ALT + Math.random() * (ORBIT_MAX_ALT - ORBIT_MIN_ALT);
+        let inclination = (Math.random() - 0.5) * 2.3;
+        let ascendingNode = Math.random() * Math.PI * 2;
+        let angle = Math.random() * Math.PI * 2;
+
+        if (nearStartCorridor) {
+          orbitRadius = SPAWN_ALT + (Math.random() - 0.35) * 6.5;
+          inclination = (Math.random() - 0.5) * 0.35;
+          ascendingNode = (Math.random() - 0.5) * 0.4;
+          angle = Math.PI * 0.5 + 0.14 + Math.random() * 0.45;
+        }
+
+        const angularSpeed1x = computeKeplerianAngularSpeed1x(orbitRadius);
+        return createDebrisRecord(typeObj, { orbitRadius, inclination, ascendingNode, angle, angularSpeed1x }, false);
+      }
+
+      function spawnStarlinkTrain(count, baseOrbit) {
+        const starlinkType = DEBRIS_TYPES[1];
+        const spacingAngle = 0.088;
+        const angularSpeed1x = computeKeplerianAngularSpeed1x(baseOrbit.orbitRadius);
+        for (let i = 0; i < count; i++) {
+          createDebrisRecord(
+            starlinkType,
+            {
+              orbitRadius: baseOrbit.orbitRadius,
+              inclination: baseOrbit.inclination,
+              ascendingNode: baseOrbit.ascendingNode,
+              angle: baseOrbit.angle - i * spacingAngle,
+              angularSpeed1x
+            },
+            true
+          );
+        }
+      }
+
+      function initDebrisField() {
         for (const item of debrisList) {
           scene.remove(item.mesh);
         }
         debrisList.length = 0;
-        debrisById.clear();
-        nextDebrisNumericId = 1;
-        seededRng = createSeededRandom(seedCode);
 
         spawnStarlinkTrain(6, { orbitRadius: 23.6, inclination: 0.24, ascendingNode: 0.12, angle: Math.PI * 0.5 + 0.45 });
         spawnStarlinkTrain(6, { orbitRadius: 26.8, inclination: -0.58, ascendingNode: 1.4, angle: 0.8 });
         spawnStarlinkTrain(5, { orbitRadius: 30.2, inclination: 0.82, ascendingNode: 2.9, angle: 2.4 });
         spawnStarlinkTrain(5, { orbitRadius: 25.2, inclination: -0.25, ascendingNode: 4.5, angle: 4.1 });
 
-        const remainingToSpawn = TOTAL_DEBRIS_TARGET - debrisList.length;
-        for (let i = 0; i < remainingToSpawn; i++) {
+        const remaining = TOTAL_DEBRIS_TARGET - debrisList.length;
+        for (let i = 0; i < remaining; i++) {
           spawnRandomDebris(i < 10);
         }
       }
 
-      rebuildSeededDebrisField('1024');
+      initDebrisField();
 
       // ------------------------------------------------------------------------
-      // 11.5 REMOTE MULTIPLAYER ASTRONAUTS, NAMETAGS, BEAMS & FIRESTORE SYNC
+      // 11. 3D TARGET LOCK RETICLE, DIRECTIONAL POINTER & TRACTOR BEAM
       // ------------------------------------------------------------------------
-      const remotePlayers = new Map(); // uid -> { rig, targetPos, targetQuat, data, beamGroup, nameSprite }
-      let unsubRoomPlayers = null;
-      let unsubRoomCollected = null;
-      let netSyncTimer = 0;
-      let heartbeatTimer = 0;
-      const claimedDebrisIds = new Set();
+      const lockReticle = new THREE.Mesh(
+        new THREE.RingGeometry(1.35, 1.58, 32),
+        new THREE.MeshBasicMaterial({
+          color: 0x34d399,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9
+        })
+      );
+      lockReticle.visible = false;
+      scene.add(lockReticle);
 
-      function createPlayerTagSprite(nickname, deviceBadge, score, suitCss) {
-        const c = document.createElement('canvas');
-        c.width = 360;
-        c.height = 92;
-        const ctx = c.getContext('2d');
+      // 3D Directional Guide Arrow near player pointing to nearest debris
+      const guideArrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.42, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+      );
+      guideArrow.geometry.rotateX(Math.PI * 0.5);
+      scene.add(guideArrow);
 
-        ctx.fillStyle = 'rgba(4, 11, 26, 0.86)';
-        ctx.strokeStyle = suitCss;
-        ctx.lineWidth = 4;
-        drawRoundRect(ctx, 6, 6, 348, 80, 22);
-        ctx.fill();
-        ctx.stroke();
+      // Cyan-Gold Plasma Tractor Beam
+      const tractorBeamGroup = new THREE.Group();
+      const beamCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.14, 1, 12, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xfde047,
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      beamCore.rotation.x = Math.PI * 0.5;
+      const beamSheath = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.36, 1, 14, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x22d3ee,
+          transparent: true,
+          opacity: 0.48,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      beamSheath.rotation.x = Math.PI * 0.5;
+      tractorBeamGroup.add(beamCore, beamSheath);
+      tractorBeamGroup.visible = false;
+      scene.add(tractorBeamGroup);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 25px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${nickname} [${deviceBadge}]`, 180, 42);
+      let activeBeamTarget = null;
+      let activeBeamTimer = 0;
 
-        ctx.fillStyle = suitCss;
-        ctx.font = '700 18px Orbitron, sans-serif';
-        ctx.fillText(`${Number(score || 0).toLocaleString()} P`, 180, 70);
-
-        const tex = new THREE.CanvasTexture(c);
-        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-        const sprite = new THREE.Sprite(mat);
-        sprite.scale.set(2.35, 0.6, 1);
-        return sprite;
-      }
-
-      function createRemoteBeamMesh(suitHex) {
-        const grp = new THREE.Group();
-        const core = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.05, 0.12, 1, 10, 1, true),
-          new THREE.MeshBasicMaterial({
-            color: 0xfde047,
-            transparent: true,
-            opacity: 0.9,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        core.rotation.x = Math.PI * 0.5;
-        const sheath = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.15, 0.3, 1, 12, 1, true),
-          new THREE.MeshBasicMaterial({
-            color: suitHex,
-            transparent: true,
-            opacity: 0.45,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        sheath.rotation.x = Math.PI * 0.5;
-        grp.add(core, sheath);
-        grp.visible = false;
-        scene.add(grp);
-        return grp;
-      }
-
-      function removeRemotePlayer(uid) {
-        const entry = remotePlayers.get(uid);
-        if (!entry) return;
-        scene.remove(entry.rig.root);
-        scene.remove(entry.beamGroup);
-        if (entry.nameSprite && entry.nameSprite.material.map) {
-          entry.nameSprite.material.map.dispose();
-        }
-        remotePlayers.delete(uid);
-      }
-
-      function clearAllRemotePlayers() {
-        for (const uid of Array.from(remotePlayers.keys())) {
-          removeRemotePlayer(uid);
-        }
-      }
-
-      function leaveCurrentRoom() {
-        if (unsubRoomPlayers) {
-          unsubRoomPlayers();
-          unsubRoomPlayers = null;
-        }
-        if (unsubRoomCollected) {
-          unsubRoomCollected();
-          unsubRoomCollected = null;
-        }
-        if (state.multiActive && fbDb && fbUser) {
-          const pDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`, fbUser.uid);
-          deleteDoc(pDoc).catch(() => {});
-        }
-        clearAllRemotePlayers();
-        claimedDebrisIds.clear();
-        state.multiActive = false;
-        document.getElementById('lbl-room-badge').textContent = 'SOLO';
-        updateLeaderboardHUD();
-      }
-
-      async function joinMultiplayerRoom(rawCode, rawNick) {
-        const errBox = document.getElementById('lobby-error-msg');
-        errBox.classList.add('hidden');
-
-        const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-        if (code.length < 4) {
-          errBox.textContent = '⚠️ 4자리 방 코드(예: 1024)를 입력해 주세요.';
-          errBox.classList.remove('hidden');
-          return false;
-        }
-
-        const nick = (rawNick || '').trim().slice(0, 12) || defaultNick;
-        state.nickname = nick;
-        state.roomCode = code;
-
-        await fbReadyPromise;
-        if (!fbDb || !fbUser) {
-          errBox.textContent = '⚠️ 현재 오프라인 또는 Firebase 미설정 상태입니다. "혼자하기 (싱글)"로 플레이하거나 Firebase 설정을 연결해 주세요.';
-          errBox.classList.remove('hidden');
-          return false;
-        }
-
-        leaveCurrentRoom();
-
-        try {
-          const playersCol = collection(fbDb, 'artifacts', appId, 'public', 'data', `room_${code}_players`);
-          const snap = await getDocs(playersCol);
-          const now = Date.now();
-          const activeMembers = [];
-
-          snap.forEach((docSnap) => {
-            const d = docSnap.data();
-            if (docSnap.id !== fbUser.uid) {
-              if (d && now - (d.lastSeen || 0) < 12000) {
-                activeMembers.push({ uid: docSnap.id, ...d });
-              } else {
-                // Prune stale disconnected ghost player
-                deleteDoc(docSnap.ref).catch(() => {});
-              }
-            }
-          });
-
-          if (activeMembers.length >= MAX_PLAYERS_PER_ROOM) {
-            errBox.textContent = `🚫 방 인원이 가득 찼습니다 (${activeMembers.length}/4명). 다른 방 코드를 입력하거나 "새 방"을 눌러주세요.`;
-            errBox.classList.remove('hidden');
-            return false;
-          }
-
-          // Assign first unused suit color index (0..3)
-          const usedSuits = new Set(activeMembers.map((m) => m.suitIndex));
-          let assignedSuit = 0;
-          for (let i = 0; i < 4; i++) {
-            if (!usedSuits.has(i)) {
-              assignedSuit = i;
-              break;
-            }
-          }
-          state.suitIndex = assignedSuit;
-          astronaut.rcsAccent.color.setHex(SUIT_PALETTE[assignedSuit].hex);
-          astronaut.rcsAccent.emissive.setHex(SUIT_PALETTE[assignedSuit].hex);
-
-          // Reset deterministic debris field for this room
-          rebuildSeededDebrisField(code);
-          state.score = 0;
-          state.collected = 0;
-          state.combo = 1;
-          state.multiActive = true;
-
-          document.getElementById('lbl-room-badge').textContent = `#${code}`;
-
-          // Write initial presence immediately
-          await syncLocalPlayerToFirestore(true);
-
-          // Subscribe to teammates in this room
-          unsubRoomPlayers = onSnapshot(
-            playersCol,
-            (snapshot) => {
-              const seenUids = new Set();
-              const curNow = Date.now();
-
-              snapshot.forEach((docSnap) => {
-                const uid = docSnap.id;
-                if (uid === fbUser.uid) return;
-                const d = docSnap.data();
-                if (!d || curNow - (d.lastSeen || 0) > 14000) return;
-
-                seenUids.add(uid);
-                let remote = remotePlayers.get(uid);
-                const suitInfo = SUIT_PALETTE[d.suitIndex % 4] || SUIT_PALETTE[1];
-
-                if (!remote) {
-                  const rig = createAstronaut(suitInfo.hex);
-                  rig.root.position.set(d.px || 0, d.py || 2.2, d.pz || SPAWN_ALT);
-                  scene.add(rig.root);
-
-                  const nameSprite = createPlayerTagSprite(d.nickname || 'Teammate', d.device || 'PC', d.score || 0, suitInfo.css);
-                  nameSprite.position.set(0, 1.05, 0);
-                  rig.root.add(nameSprite);
-
-                  const beamGroup = createRemoteBeamMesh(suitInfo.hex);
-
-                  remote = {
-                    uid,
-                    rig,
-                    targetPos: new THREE.Vector3(d.px || 0, d.py || 2.2, d.pz || SPAWN_ALT),
-                    targetQuat: new THREE.Quaternion(d.qx || 0, d.qy || 0, d.qz || 0, d.qw !== undefined ? d.qw : 1),
-                    data: d,
-                    lastTagSig: `${d.nickname}|${d.device}|${d.score}`,
-                    nameSprite,
-                    beamGroup
-                  };
-                  remotePlayers.set(uid, remote);
-                  showToast(`👨‍🚀 ${d.nickname} [${d.device}] 님이 방 #${code}에 합류했습니다!`, 2400);
-                } else {
-                  remote.targetPos.set(d.px || 0, d.py || 2.2, d.pz || SPAWN_ALT);
-                  remote.targetQuat.set(d.qx || 0, d.qy || 0, d.qz || 0, d.qw !== undefined ? d.qw : 1);
-                  remote.data = d;
-
-                  const sig = `${d.nickname}|${d.device}|${d.score}`;
-                  if (sig !== remote.lastTagSig) {
-                    remote.lastTagSig = sig;
-                    remote.rig.root.remove(remote.nameSprite);
-                    if (remote.nameSprite.material.map) remote.nameSprite.material.map.dispose();
-                    remote.nameSprite = createPlayerTagSprite(d.nickname || 'Teammate', d.device || 'PC', d.score || 0, suitInfo.css);
-                    remote.nameSprite.position.set(0, 1.05, 0);
-                    remote.rig.root.add(remote.nameSprite);
-                  }
-                }
-              });
-
-              for (const uid of Array.from(remotePlayers.keys())) {
-                if (!seenUids.has(uid)) {
-                  removeRemotePlayer(uid);
-                }
-              }
-              updateLeaderboardHUD();
-            },
-            (err) => {
-              console.warn('Room players snapshot error:', err);
-            }
+      // Spark Burst Particle Pool
+      const particlePool = [];
+      function spawnSparkBurst(origin, colorHex, count = 20) {
+        for (let i = 0; i < count; i++) {
+          const p = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 6, 6),
+            new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 })
           );
-
-          // Subscribe to shared collected debris events (Anti-duplicate collection)
-          const collectedCol = collection(fbDb, 'artifacts', appId, 'public', 'data', `room_${code}_collected`);
-          unsubRoomCollected = onSnapshot(
-            collectedCol,
-            (snapshot) => {
-              snapshot.docChanges().forEach((change) => {
-                if (change.type === 'added') {
-                  const debId = change.doc.id;
-                  const ev = change.doc.data();
-                  if (claimedDebrisIds.has(debId)) return;
-                  claimedDebrisIds.add(debId);
-
-                  const item = debrisById.get(debId);
-                  if (item && ev.collectorUid !== fbUser.uid) {
-                    spawnSparkBurst(item.mesh.position, item.type.color, 18);
-                    scene.remove(item.mesh);
-                    const idx = debrisList.indexOf(item);
-                    if (idx !== -1) debrisList.splice(idx, 1);
-                    debrisById.delete(debId);
-
-                    if (state.mode === 'endless' && ev.respawnId) {
-                      spawnRandomDebris(false, ev.respawnId);
-                    }
-                  }
-                }
-              });
-            },
-            (err) => {
-              console.warn('Room collected snapshot error:', err);
-            }
+          p.position.copy(origin);
+          const vel = new THREE.Vector3(
+            (Math.random() - 0.5) * 7,
+            (Math.random() - 0.5) * 7,
+            (Math.random() - 0.5) * 7
           );
-
-          updateLeaderboardHUD();
-          showToast(`🌐 방 #${code} 입장 완료! (${SUIT_PALETTE[assignedSuit].name} 슈트)`, 2400);
-          return true;
-        } catch (e) {
-          console.error('Join room error:', e);
-          errBox.textContent = '⚠️ 방 연결 중 오류가 발생했습니다. 다시 시도해 주세요.';
-          errBox.classList.remove('hidden');
-          return false;
+          scene.add(p);
+          particlePool.push({ mesh: p, vel, life: 0.65 });
         }
       }
 
-      async function syncLocalPlayerToFirestore(forceHeartbeat = false) {
-        if (!state.multiActive || !fbDb || !fbUser) return;
-        try {
-          const pDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`, fbUser.uid);
-          const q = astronaut.root.quaternion;
-          const payload = {
-            nickname: state.nickname,
-            device: state.inVR ? 'VR' : state.deviceBadge,
-            suitIndex: state.suitIndex,
-            score: state.score,
-            collected: state.collected,
-            px: Number(playerRig.position.x.toFixed(3)),
-            py: Number(playerRig.position.y.toFixed(3)),
-            pz: Number(playerRig.position.z.toFixed(3)),
-            qx: Number(q.x.toFixed(4)),
-            qy: Number(q.y.toFixed(4)),
-            qz: Number(q.z.toFixed(4)),
-            qw: Number(q.w.toFixed(4)),
-            boosting: state.isBoosting,
-            beamTargetId: activeBeamTarget ? activeBeamTarget.id : '',
-            lastSeen: Date.now()
-          };
-          await setDoc(pDoc, payload, { merge: true });
-        } catch (e) {}
-      }
-
-      window.addEventListener('beforeunload', () => {
-        if (state.multiActive && fbDb && fbUser) {
-          const pDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`, fbUser.uid);
-          deleteDoc(pDoc).catch(() => {});
-        }
-      });
-
-      function getSortedRoomRoster() {
-        const list = [
-          {
-            uid: fbUser ? fbUser.uid : 'local',
-            isMe: true,
-            nickname: state.nickname,
-            device: state.inVR ? 'VR' : state.deviceBadge,
-            suitIndex: state.suitIndex,
-            score: state.score,
-            collected: state.collected
-          }
-        ];
-        remotePlayers.forEach((r) => {
-          list.push({
-            uid: r.uid,
-            isMe: false,
-            nickname: r.data.nickname || 'Teammate',
-            device: r.data.device || 'PC',
-            suitIndex: r.data.suitIndex || 1,
-            score: r.data.score || 0,
-            collected: r.data.collected || 0
-          });
-        });
-        list.sort((a, b) => b.score - a.score);
-        return list;
-      }
-
-      function updateLeaderboardHUD() {
-        const listEl = document.getElementById('leaderboard-list');
-        const statusEl = document.getElementById('lb-room-status');
-        if (!listEl || !statusEl) return;
-
-        const roster = getSortedRoomRoster();
-        statusEl.textContent = state.multiActive ? `#${state.roomCode} (${roster.length}/4)` : 'SOLO';
-
-        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
-        listEl.innerHTML = roster
-          .map((p, idx) => {
-            const suit = SUIT_PALETTE[p.suitIndex % 4] || SUIT_PALETTE[0];
-            const highlight = p.isMe ? 'bg-sky-500/20 border-sky-400/50' : 'bg-slate-900/65 border-slate-700/50';
-            return `
-              <div class="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border ${highlight}">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-xs shrink-0">${medals[idx] || idx + 1}</span>
-                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${suit.css}"></span>
-                  <span class="truncate font-semibold text-white">${p.nickname}</span>
-                  <span class="text-[9px] px-1 rounded bg-slate-800 text-slate-300 font-orbitron shrink-0">${p.device}</span>
-                </div>
-                <span class="font-orbitron font-bold text-amber-300 shrink-0">${p.score.toLocaleString()}</span>
-              </div>
-            `;
-          })
-          .join('');
-      }
-
       // ------------------------------------------------------------------------
-      // 12. 3D TARGET LOCK RETICLE, DIRECTIONAL ARROW & CYAN-GOLD TRACTOR BEAM
+      // 12. META QUEST 3 WEBXR CONTROLLERS & IN-VR 3D WRIST HUD
       // ------------------------------------------------------------------------
-// ... existing code ...
+      const vrControllers = [renderer.xr.getController(0), renderer.xr.getController(1)];
+      vrControllers.forEach((ctrl) => playerRig.add(ctrl));
+
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
       const vrHudCanvas = document.createElement('canvas');
       vrHudCanvas.width = 512;
-      vrHudCanvas.height = 300;
+      vrHudCanvas.height = 240;
       const vrHudCtx = vrHudCanvas.getContext('2d');
       const vrHudTexture = new THREE.CanvasTexture(vrHudCanvas);
 
       const vrHudMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.34, 0.2),
+        new THREE.PlaneGeometry(0.34, 0.16),
         new THREE.MeshBasicMaterial({
           map: vrHudTexture,
           transparent: true,
@@ -974,101 +2117,235 @@
       function updateVRHudCanvas() {
         if (!state.inVR) return;
         const dict = I18N[state.lang];
-        const roster = getSortedRoomRoster();
-        const rosterSig = roster.map((r) => `${r.nickname}:${r.score}`).join(',');
         const targetStr = state.lockedDebris
           ? `${dict.targetReadyPrefix} ${dict.debris[state.lockedDebris.type.id]} (+${state.lockedDebris.type.points}P)`
           : state.nearestDebris
           ? `${dict.nearestPrefix} ${dict.debris[state.nearestDebris.type.id]} (${state.nearestDist.toFixed(1)}m)`
           : dict.scanning;
 
-        const sig = `${state.lang}|${state.score}|${state.collected}|${state.combo}|${Math.round(state.boostEnergy)}|${targetStr}|${rosterSig}`;
+        const sig = `${state.lang}|${state.score}|${state.collected}|${state.combo}|${Math.round(state.boostEnergy)}|${targetStr}`;
         if (sig === lastVrHudSignature) return;
         lastVrHudSignature = sig;
 
         const ctx = vrHudCtx;
-        ctx.clearRect(0, 0, 512, 300);
+        ctx.clearRect(0, 0, 512, 240);
         ctx.fillStyle = 'rgba(6, 13, 30, 0.9)';
         ctx.strokeStyle = state.lockedDebris ? '#10b981' : '#38bdf8';
         ctx.lineWidth = 5;
-        drawRoundRect(ctx, 8, 8, 496, 284, 26);
+        drawRoundRect(ctx, 8, 8, 496, 224, 24);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#7dd3fc';
         ctx.font = 'bold 19px sans-serif';
-        ctx.fillText(
-          state.multiActive ? `ORBITAL SWEEPER VR · ROOM #${state.roomCode} (${roster.length}/4)` : 'ORBITAL DEBRIS SWEEPER VR',
-          26,
-          40
-        );
+        ctx.fillText('ORBITAL DEBRIS SWEEPER VR', 26, 40);
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = '900 36px sans-serif';
-        ctx.fillText(`${state.score.toLocaleString()} P`, 26, 84);
+        ctx.font = '900 38px sans-serif';
+        ctx.fillText(`${state.score.toLocaleString()} P`, 26, 86);
 
         ctx.fillStyle = '#34d399';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.fillText(`${dict.collectedTitle}: ${state.collected}  |  COMBO x${state.combo}`, 26, 116);
+        ctx.font = 'bold 21px sans-serif';
+        ctx.fillText(`${dict.collectedTitle}: ${state.collected}  |  COMBO x${state.combo}`, 26, 122);
 
         ctx.fillStyle = state.lockedDebris ? '#6ee7b7' : '#e2e8f0';
         ctx.font = 'bold 18px sans-serif';
-        ctx.fillText(targetStr, 26, 148);
-
-        // Mini 4-Player Roster inside VR Wrist HUD
-        ctx.font = 'bold 16px sans-serif';
-        roster.slice(0, 4).forEach((p, idx) => {
-          const suit = SUIT_PALETTE[p.suitIndex % 4] || SUIT_PALETTE[0];
-          ctx.fillStyle = suit.css;
-          ctx.fillText(`#${idx + 1} ${p.nickname} [${p.device}] - ${p.score.toLocaleString()}P`, 26, 180 + idx * 22);
-        });
+        ctx.fillText(targetStr, 26, 158);
 
         ctx.fillStyle = '#fdba74';
-        ctx.font = 'bold 16px sans-serif';
-        ctx.fillText(`BOOST ${Math.round(state.boostEnergy)}%`, 26, 274);
+        ctx.font = 'bold 17px sans-serif';
+        ctx.fillText(`BOOST ${Math.round(state.boostEnergy)}%`, 26, 206);
 
         ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.fillRect(160, 258, 316, 18);
+        ctx.fillRect(160, 190, 316, 18);
         ctx.fillStyle = state.isBoosting ? '#f97316' : '#38bdf8';
-        ctx.fillRect(162, 260, Math.max(0, 312 * (state.boostEnergy / 100)), 14);
+        ctx.fillRect(162, 192, Math.max(0, 312 * (state.boostEnergy / 100)), 14);
 
         vrHudTexture.needsUpdate = true;
       }
 
-      // ------------------------------------------------------------------------
-      // 14. UI, LOBBY EVENTS, BILINGUAL TRANSLATION & MULTI-PLATFORM CONTROLS
-      // ------------------------------------------------------------------------
-// ... existing code ...
-      // Initialize Lobby Inputs & Multiplayer Buttons
-      const inputNickname = document.getElementById('input-nickname');
-      const inputRoomCode = document.getElementById('input-room-code');
-      inputNickname.value = state.nickname;
-      document.getElementById('lobby-device-badge').textContent = `DEVICE: ${state.deviceBadge}`;
+      let vrPrevTrigger = false;
+      const vrMoveInput = new THREE.Vector3();
 
-      document.getElementById('btn-gen-room').addEventListener('click', () => {
-        audio.unlock();
-        const rnd = Math.floor(1000 + Math.random() * 9000);
-        inputRoomCode.value = String(rnd);
-      });
+      function pollVRInputs(dt) {
+        const session = renderer.xr.getSession();
+        if (!session) return;
+        let boostHeld = false;
+        let triggerPressed = false;
+        vrMoveInput.set(0, 0, 0);
 
-      document.getElementById('btn-join-multi').addEventListener('click', async () => {
-        audio.unlock();
-        const btn = document.getElementById('btn-join-multi');
-        btn.disabled = true;
-        btn.textContent = '⏳ 방 연결 중...';
-        const ok = await joinMultiplayerRoom(inputRoomCode.value, inputNickname.value);
-        btn.disabled = false;
-        btn.textContent = '🌐 방 입장 (최대 4인 동시접속)';
-        if (ok) {
-          ui.modalOverlay.classList.add('hidden');
+        for (const source of session.inputSources) {
+          if (!source.gamepad) continue;
+          const gp = source.gamepad;
+          const ax = gp.axes || [];
+          const xAxis = ax[2] !== undefined ? ax[2] : ax[0] || 0;
+          const yAxis = ax[3] !== undefined ? ax[3] : ax[1] || 0;
+
+          if (source.handedness === 'left') {
+            if (Math.abs(xAxis) > 0.12) vrMoveInput.x += xAxis;
+            if (Math.abs(yAxis) > 0.12) vrMoveInput.z += yAxis;
+          } else if (source.handedness === 'right') {
+            if (Math.abs(xAxis) > 0.15) player.targetYaw -= xAxis * 1.45 * dt;
+            if (Math.abs(yAxis) > 0.15) vrMoveInput.y -= yAxis;
+          }
+
+          if (gp.buttons[1] && gp.buttons[1].pressed) boostHeld = true;
+          if ((gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[4] && gp.buttons[4].pressed)) {
+            triggerPressed = true;
+          }
         }
+
+        input.vrBoost = boostHeld;
+        if (triggerPressed && !vrPrevTrigger) {
+          attemptCollectDebris();
+        }
+        vrPrevTrigger = triggerPressed;
+      }
+
+      // ------------------------------------------------------------------------
+      // 13. UI REFERENCES, BILINGUAL TRANSLATION & MULTI-PLATFORM CONTROLS
+      // ------------------------------------------------------------------------
+      const ui = {
+        score: document.getElementById('hud-score'),
+        collected: document.getElementById('hud-collected'),
+        comboBadge: document.getElementById('combo-badge'),
+        timerPill: document.getElementById('timer-pill'),
+        timerText: document.getElementById('hud-timer'),
+        orbitDist: document.getElementById('hud-orbit-dist'),
+        realTelemetry: document.getElementById('hud-real-telemetry'),
+        radarDot: document.getElementById('radar-dot'),
+        radarText: document.getElementById('radar-text'),
+        boostBar: document.getElementById('boost-bar'),
+        altitude: document.getElementById('hud-altitude'),
+        btnCollectMain: document.getElementById('btn-collect-main'),
+        lblCollectBtn: document.getElementById('lbl-collect-btn'),
+        btnTouchCollect: document.getElementById('btn-touch-collect'),
+        touchLayer: document.getElementById('touch-controls-layer'),
+        visorOverlay: document.getElementById('visor-overlay'),
+        shieldFlash: document.getElementById('shield-flash'),
+        modalOverlay: document.getElementById('modal-overlay'),
+        modalTitle: document.getElementById('modal-title'),
+        modalDesc: document.getElementById('modal-desc'),
+        modalResultBox: document.getElementById('modal-result-box'),
+        modalRankBadge: document.getElementById('modal-rank-badge'),
+        modalFinalScore: document.getElementById('modal-final-score'),
+        modalFinalStats: document.getElementById('modal-final-stats')
+      };
+
+      let toastTimeout = null;
+      function showToast(msg, duration = 2200) {
+        const el = document.getElementById('toast-banner');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          el.style.opacity = '0';
+        }, duration);
+      }
+
+      function spawnScorePopup(text) {
+        const el = document.createElement('div');
+        el.className = 'score-float text-xl sm:text-2xl text-amber-300';
+        el.style.left = '50%';
+        el.style.top = '42%';
+        el.textContent = text;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1150);
+      }
+
+      function computeRank(score) {
+        if (score >= 3200) return { label: 'RANK S', cls: 'bg-amber-400 text-slate-950' };
+        if (score >= 2000) return { label: 'RANK A', cls: 'bg-emerald-400 text-slate-950' };
+        if (score >= 1000) return { label: 'RANK B', cls: 'bg-sky-400 text-slate-950' };
+        return { label: 'RANK C', cls: 'bg-slate-300 text-slate-950' };
+      }
+
+      function applyLanguage() {
+        const d = I18N[state.lang];
+        document.getElementById('lbl-score-title').textContent = d.scoreTitle;
+        document.getElementById('lbl-collected-title').textContent = d.collectedTitle;
+        document.getElementById('lbl-timer-title').textContent = d.timerTitle;
+        document.getElementById('lbl-physics-title').textContent = d.physicsTitle;
+        ui.realTelemetry.textContent = d.realTelemetry;
+        document.getElementById('lbl-mode-btn').textContent = state.mode === 'endless' ? d.modeEndless : d.modeTimed;
+        document.getElementById('lbl-geo-btn').textContent = d.geoBtn;
+        document.getElementById('lbl-view-btn').textContent = state.firstPerson ? d.viewFirst : d.viewThird;
+        document.getElementById('lbl-vr-btn').textContent = state.inVR ? d.vrExit : d.vrEnter;
+        document.getElementById('lbl-boost-title').textContent = d.boostTitle;
+        document.getElementById('lbl-touch-up').textContent = d.touchUp;
+        document.getElementById('lbl-touch-down').textContent = d.touchDown;
+        document.getElementById('lbl-touch-boost').textContent = d.touchBoost;
+        document.getElementById('lbl-touch-collect').textContent = d.touchCollect;
+
+        if (!state.isTimedFinished) {
+          ui.modalTitle.textContent = d.modalTitle;
+          ui.modalDesc.textContent = d.modalDesc;
+          document.getElementById('btn-start-game').textContent = d.startBtn;
+        }
+
+        for (const rec of geoLabelRecords) {
+          rec.el.textContent = state.lang === 'ko' ? rec.poly.nameKo : rec.poly.nameEn;
+        }
+        updateHUD();
+      }
+
+      function resetGameSession(mode) {
+        state.mode = mode;
+        state.score = 0;
+        state.collected = 0;
+        state.combo = 1;
+        state.comboTimer = 0;
+        state.boostEnergy = 100;
+        state.timeLeft = 120.0;
+        state.isTimedFinished = false;
+        ui.timerPill.classList.toggle('hidden', mode !== 'timed');
+        ui.modalResultBox.classList.add('hidden');
+        initDebrisField();
+        applyLanguage();
+      }
+
+      // Time Scale Selector Buttons (1x, 10x, 60x, 300x, 1800x)
+      const speedButtons = document.querySelectorAll('.speed-btn');
+      function setTimeScale(scale) {
+        state.timeScale = scale;
+        speedButtons.forEach((btn) => {
+          const s = Number(btn.dataset.scale);
+          if (s === scale) {
+            btn.className = 'speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-sky-500 text-slate-950 shadow transition';
+          } else {
+            btn.className = 'speed-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-orbitron font-bold bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition';
+          }
+        });
+      }
+      speedButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          setTimeScale(Number(btn.dataset.scale));
+        });
       });
 
-      document.getElementById('btn-multi-room').addEventListener('click', () => {
+      // Header Controls
+      document.getElementById('btn-mode-toggle').addEventListener('click', () => {
         audio.unlock();
-        ui.modalResultBox.classList.add('hidden');
-        document.getElementById('lobby-error-msg').classList.add('hidden');
-        ui.modalOverlay.classList.remove('hidden');
+        const nextMode = state.mode === 'endless' ? 'timed' : 'endless';
+        resetGameSession(nextMode);
+      });
+
+      document.getElementById('btn-geo-toggle').addEventListener('click', () => {
+        audio.unlock();
+        state.geoVisible = !state.geoVisible;
+        geoGroup.visible = state.geoVisible;
+        showToast(state.geoVisible ? I18N[state.lang].toastGeoOn : I18N[state.lang].toastGeoOff, 1700);
+      });
+
+      document.getElementById('btn-view-toggle').addEventListener('click', () => {
+        audio.unlock();
+        state.firstPerson = !state.firstPerson;
+        astronaut.root.visible = !state.firstPerson && !state.inVR;
+        ui.visorOverlay.classList.toggle('hidden', !state.firstPerson || state.inVR);
+        document.getElementById('lbl-view-btn').textContent = state.firstPerson
+          ? I18N[state.lang].viewFirst
+          : I18N[state.lang].viewThird;
       });
 
       document.getElementById('btn-lang-toggle').addEventListener('click', () => {
@@ -1087,23 +2364,204 @@
         showToast(state.touchVisible ? I18N[state.lang].toastTouchOn : I18N[state.lang].toastTouchOff, 1500);
       });
 
+      document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+        state.soundEnabled = !state.soundEnabled;
+        if (state.soundEnabled) audio.unlock();
+        e.currentTarget.textContent = state.soundEnabled ? '🔊' : '🔇';
+        showToast(state.soundEnabled ? I18N[state.lang].toastSoundOn : I18N[state.lang].toastSoundOff, 1500);
+      });
+
+      document.getElementById('btn-help').addEventListener('click', () => {
+        audio.unlock();
+        ui.modalResultBox.classList.add('hidden');
+        ui.modalOverlay.classList.remove('hidden');
+      });
+
       document.getElementById('btn-start-game').addEventListener('click', () => {
         audio.unlock();
-        const nick = (inputNickname.value || '').trim().slice(0, 12);
-        if (nick) state.nickname = nick;
-        if (state.multiActive) {
-          leaveCurrentRoom();
-        }
-        updateLeaderboardHUD();
         ui.modalOverlay.classList.add('hidden');
         if (state.isTimedFinished) {
           resetGameSession('timed');
         }
       });
-// ... existing code ...
+
+      // Collect Triggers
+      ui.btnCollectMain.addEventListener('click', () => {
+        audio.unlock();
+        attemptCollectDebris();
+      });
+      ui.btnTouchCollect.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        audio.unlock();
+        attemptCollectDebris();
+      });
+
+      // Keyboard Events (WASD, Arrows, R/F, Shift, Space, V, 1-5)
+      window.addEventListener('keydown', (e) => {
+        const code = e.code;
+        input.keys[code] = true;
+        if (code === 'Space') {
+          e.preventDefault();
+          audio.unlock();
+          attemptCollectDebris();
+        } else if (code === 'KeyV') {
+          document.getElementById('btn-view-toggle').click();
+        } else if (code === 'Digit1') {
+          setTimeScale(1);
+        } else if (code === 'Digit2') {
+          setTimeScale(10);
+        } else if (code === 'Digit3') {
+          setTimeScale(60);
+        } else if (code === 'Digit4') {
+          setTimeScale(300);
+        } else if (code === 'Digit5') {
+          setTimeScale(1800);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        input.keys[e.code] = false;
+      });
+
+      // Mouse & Touch Look Drag on 3D Canvas
+      let lookPointerId = null;
+      let lastLookX = 0;
+      let lastLookY = 0;
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        audio.unlock();
+        if (lookPointerId === null) {
+          lookPointerId = e.pointerId;
+          lastLookX = e.clientX;
+          lastLookY = e.clientY;
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerId === lookPointerId && !state.inVR) {
+          const dx = e.clientX - lastLookX;
+          const dy = e.clientY - lastLookY;
+          lastLookX = e.clientX;
+          lastLookY = e.clientY;
+          player.targetYaw -= dx * 0.0042;
+          player.targetPitch = Math.max(-1.35, Math.min(1.35, player.targetPitch - dy * 0.0042));
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (e.pointerId === lookPointerId) {
+          lookPointerId = null;
+        }
+      });
+
+      // Virtual Analog Joystick (Multi-Touch Safe)
+      const joyZone = document.getElementById('joystick-zone');
+      const joyKnob = document.getElementById('joystick-knob');
+      let joyTouchId = null;
+
+      function updateJoystickFromClient(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxR = rect.width * 0.38;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        input.joyX = dx / maxR;
+        input.joyY = dy / maxR;
+      }
+
+      joyZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        audio.unlock();
+        if (joyTouchId === null && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          joyTouchId = t.identifier;
+          updateJoystickFromClient(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      joyZone.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === joyTouchId) {
+            updateJoystickFromClient(t.clientX, t.clientY);
+          }
+        }
+      }, { passive: false });
+
+      function endJoystickTouch(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === joyTouchId) {
+            joyTouchId = null;
+            joyKnob.style.transform = 'translate(0px, 0px)';
+            input.joyX = 0;
+            input.joyY = 0;
+          }
+        }
+      }
+      joyZone.addEventListener('touchend', endJoystickTouch);
+      joyZone.addEventListener('touchcancel', endJoystickTouch);
+
+      // Right-Side Touch Buttons (Up, Down, Booster)
+      function bindHoldButton(btnId, flagName) {
+        const el = document.getElementById(btnId);
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          audio.unlock();
+          input[flagName] = true;
+        });
+        const release = (e) => {
+          e.stopPropagation();
+          input[flagName] = false;
+        };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+      }
+      bindHoldButton('btn-touch-up', 'touchUp');
+      bindHoldButton('btn-touch-down', 'touchDown');
+      bindHoldButton('btn-touch-boost', 'touchBoost');
+
+      // Meta Quest 3 WebXR Session Handlers
+      document.getElementById('btn-vr-enter').addEventListener('click', async () => {
+        audio.unlock();
+        if (!navigator.xr) {
+          showToast(I18N[state.lang].toastNoVR, 2800);
+          return;
+        }
+        try {
+          if (state.inVR) {
+            const s = renderer.xr.getSession();
+            if (s) await s.end();
+            return;
+          }
+          const supported = await navigator.xr.isSessionSupported('immersive-vr');
+          if (!supported) {
+            showToast(I18N[state.lang].toastNoVR, 2800);
+            return;
+          }
+          const session = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor']
+          });
+          renderer.xr.setSession(session);
+        } catch (err) {
+          showToast(I18N[state.lang].toastNoVR, 2800);
+        }
+      });
+
       renderer.xr.addEventListener('sessionstart', () => {
         state.inVR = true;
-        document.getElementById('lobby-device-badge').textContent = 'DEVICE: VR';
         ui.modalOverlay.classList.add('hidden');
         ui.visorOverlay.classList.add('hidden');
         solarGlareOverlay.style.opacity = '0';
@@ -1111,36 +2569,28 @@
         astronaut.root.visible = false;
         camera.position.set(0, 0, 0);
         camera.rotation.set(0, 0, 0);
-        if (state.multiActive) {
-          syncLocalPlayerToFirestore(true);
-          updateLeaderboardHUD();
-        }
+        document.getElementById('lbl-vr-btn').textContent = I18N[state.lang].vrExit;
       });
 
       renderer.xr.addEventListener('sessionend', () => {
         state.inVR = false;
-        document.getElementById('lobby-device-badge').textContent = `DEVICE: ${state.deviceBadge}`;
         vrHudMesh.visible = false;
         astronaut.root.visible = !state.firstPerson;
         if (state.firstPerson) ui.visorOverlay.classList.remove('hidden');
-        if (state.multiActive) {
-          syncLocalPlayerToFirestore(true);
-          updateLeaderboardHUD();
-        }
+        document.getElementById('lbl-vr-btn').textContent = I18N[state.lang].vrEnter;
       });
-// ... existing code ...
+
       // ------------------------------------------------------------------------
-      // 15. TRACTOR BEAM COLLECTION & ANTI-DUPLICATE MULTIPLAYER CLAIM
+      // 14. TRACTOR BEAM COLLECTION & SCORE SYSTEM
       // ------------------------------------------------------------------------
       function attemptCollectDebris() {
         if (state.isTimedFinished) return;
         const target = state.lockedDebris;
-        if (!target || target.beingCollected || claimedDebrisIds.has(target.id)) {
+        if (!target || target.beingCollected) {
           showToast(I18N[state.lang].toastOutOfRange, 1500);
           return;
         }
 
-        claimedDebrisIds.add(target.id);
         target.beingCollected = true;
         target.collectProgress = 0;
         target.collectStartPos.copy(target.mesh.position);
@@ -1151,21 +2601,18 @@
 
         audio.playTractorBeam();
 
-        // Broadcast claim to Firestore room so teammates see item removed & avoid double-points
-        if (state.multiActive && fbDb && fbUser) {
-          const respawnId = state.mode === 'endless' ? `deb_${Date.now()}_${Math.floor(Math.random() * 9999)}` : '';
-          target.pendingRespawnId = respawnId;
-          const claimDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_collected`, target.id);
-          setDoc(claimDoc, {
-            collectorUid: fbUser.uid,
-            collectorNick: state.nickname,
-            respawnId,
-            collectedAt: Date.now()
-          }).catch(() => {});
-        }
-
         if (state.inVR) {
-// ... existing code ...
+          const session = renderer.xr.getSession();
+          if (session) {
+            for (const src of session.inputSources) {
+              if (src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]) {
+                src.gamepad.hapticActuators[0].pulse(0.75, 160).catch(() => {});
+              }
+            }
+          }
+        }
+      }
+
       function finalizeDebrisCollection(item) {
         const gained = item.type.points * state.combo;
         state.score += gained;
@@ -1186,28 +2633,130 @@
         if (idx !== -1) {
           debrisList.splice(idx, 1);
         }
-        debrisById.delete(item.id);
 
         if (state.mode === 'endless') {
-          if (state.multiActive && item.pendingRespawnId) {
-            spawnRandomDebris(false, item.pendingRespawnId);
-          } else {
-            while (debrisList.length < TOTAL_DEBRIS_TARGET) {
-              spawnRandomDebris(false);
-            }
+          while (debrisList.length < TOTAL_DEBRIS_TARGET) {
+            spawnRandomDebris(false);
           }
         }
         updateHUD();
-        updateLeaderboardHUD();
-        if (state.multiActive) {
-          syncLocalPlayerToFirestore(true);
+      }
+
+      // ------------------------------------------------------------------------
+      // 15. HUD UPDATE
+      // ------------------------------------------------------------------------
+      function updateHUD() {
+        const d = I18N[state.lang];
+        ui.score.textContent = `${state.score.toLocaleString()} P`;
+        ui.collected.textContent = String(state.collected);
+
+        if (state.combo > 1) {
+          ui.comboBadge.classList.remove('hidden');
+          ui.comboBadge.textContent = `x${state.combo}`;
+        } else {
+          ui.comboBadge.classList.add('hidden');
+        }
+
+        if (state.mode === 'timed') {
+          const mins = Math.floor(state.timeLeft / 60);
+          const secs = Math.floor(state.timeLeft % 60);
+          ui.timerText.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // Cumulative Earth orbital distance around the Sun
+        const orbitDistKm = state.simElapsedSec * EARTH_ORBIT_SPEED_KM_S;
+        if (orbitDistKm >= 1000000) {
+          ui.orbitDist.textContent = `${d.orbitDistPrefix} ${(orbitDistKm / 1000000).toFixed(2)}M km`;
+        } else {
+          ui.orbitDist.textContent = `${d.orbitDistPrefix} ${Math.round(orbitDistKm).toLocaleString()} km`;
+        }
+
+        ui.boostBar.style.width = `${Math.round(state.boostEnergy)}%`;
+        const altKm = Math.round(400 + ((playerRig.position.length() - ORBIT_MIN_ALT) / (ORBIT_MAX_ALT - ORBIT_MIN_ALT)) * 1150);
+        ui.altitude.textContent = `ALT ${Math.max(120, altKm)}km`;
+
+        if (state.lockedDebris) {
+          const tName = d.debris[state.lockedDebris.type.id];
+          const pts = state.lockedDebris.type.points * state.combo;
+          ui.btnCollectMain.disabled = false;
+          ui.btnCollectMain.className = 'pointer-events-auto w-full sm:w-auto min-w-[230px] rounded-2xl px-6 py-3 font-extrabold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 border border-white/60 pulse-collect cursor-pointer';
+          ui.lblCollectBtn.textContent = `${d.collectReadyPrefix}${tName} (+${pts}P)`;
+
+          ui.btnTouchCollect.className = 'w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 border-2 border-white shadow-lg pulse-collect flex flex-col items-center justify-center text-slate-950 font-extrabold text-xs';
+
+          ui.radarDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+          ui.radarText.textContent = `${d.targetReadyPrefix} ${tName} (${state.nearestDist.toFixed(1)}m)`;
+        } else {
+          ui.btnCollectMain.disabled = true;
+          ui.btnCollectMain.className = 'pointer-events-auto w-full sm:w-auto min-w-[230px] rounded-2xl px-6 py-3 font-extrabold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 bg-slate-800/80 text-slate-400 border border-slate-600/50 cursor-not-allowed';
+          ui.lblCollectBtn.textContent = d.collectOutOfRange;
+
+          ui.btnTouchCollect.className = 'w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-slate-800/85 border border-slate-500/50 shadow-lg active:scale-95 flex flex-col items-center justify-center text-slate-300 font-extrabold text-xs';
+
+          if (state.nearestDebris) {
+            ui.radarDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            ui.radarText.textContent = `${d.nearestPrefix} ${d.debris[state.nearestDebris.type.id]} (${state.nearestDist.toFixed(1)}m)`;
+          } else {
+            ui.radarDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+            ui.radarText.textContent = d.scanning;
+          }
         }
       }
 
       // ------------------------------------------------------------------------
-      // 16. HUD UPDATE
-// ... existing code ...
-        // 3. 120-Second Timed Challenge Countdown
+      // 16. MAIN SIMULATION LOOP (60–90 FPS)
+      // ------------------------------------------------------------------------
+      const clock = new THREE.Clock();
+      const _forward = new THREE.Vector3();
+      const _right = new THREE.Vector3();
+      const _worldUp = new THREE.Vector3(0, 1, 0);
+      const _moveWish = new THREE.Vector3();
+      const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+      function animate() {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+        const simDt = dt * state.timeScale;
+        state.simElapsedSec += simDt;
+
+        // 1. True 1x Astronomical Motions (Earth Sidereal Rotation, Earth Revolution, Moon, Planets)
+        earthGroup.rotation.y += OMEGA_EARTH_1X * simDt;
+        cloudMesh.rotation.y += OMEGA_EARTH_1X * 0.22 * simDt;
+
+        state.earthOrbitAngle += OMEGA_ORBIT_1X * simDt;
+        const sunDir = new THREE.Vector3(
+          Math.cos(state.earthOrbitAngle),
+          0.2,
+          -Math.sin(state.earthOrbitAngle)
+        ).normalize();
+        sunGroup.position.copy(sunDir).multiplyScalar(SUN_DISTANCE);
+        sunLight.position.copy(sunGroup.position);
+        nightMat.uniforms.uSunDir.value.copy(sunDir);
+        atmoMat.uniforms.uSunDir.value.copy(sunDir);
+
+        moonAngle += OMEGA_MOON_1X * simDt;
+        moonGroup.position.set(Math.cos(moonAngle) * MOON_ORBIT_R, 4.5, Math.sin(moonAngle) * MOON_ORBIT_R);
+        moonMesh.rotation.y += OMEGA_MOON_1X * simDt;
+
+        for (const p of solarSystemPlanets) {
+          const omegaP = (2.0 * Math.PI) / (p.spec.periodDays * 86400);
+          p.angle += omegaP * simDt;
+          p.grp.position.set(
+            SUN_POS.x + Math.cos(p.angle) * p.spec.dist,
+            p.grp.position.y,
+            SUN_POS.z + Math.sin(p.angle) * p.spec.dist
+          );
+        }
+
+        // 2. Combo Decay Timer
+        if (state.combo > 1) {
+          state.comboTimer -= dt;
+          if (state.comboTimer <= 0) {
+            state.combo = 1;
+          }
+        }
+
+        // 3. 120-Second Time Attack Countdown
         if (state.mode === 'timed' && !state.isTimedFinished && ui.modalOverlay.classList.contains('hidden')) {
           state.timeLeft -= dt;
           if (state.timeLeft <= 0) {
@@ -1222,74 +2771,223 @@
             ui.modalRankBadge.className = `inline-block px-4 py-1 rounded-full font-orbitron text-2xl sm:text-3xl font-black shadow-lg mb-2 ${rankInfo.cls}`;
             ui.modalFinalScore.textContent = `${state.score.toLocaleString()} P`;
             ui.modalFinalStats.textContent = `${d.collectedTitle}: ${state.collected} ${d.collectedUnit}`;
-
-            // Render 4-Player Final Podium Results
-            const podiumEl = document.getElementById('modal-podium-list');
-            const roster = getSortedRoomRoster();
-            const medals = ['🥇 1위', '🥈 2위', '🥉 3위', '4️⃣ 4위'];
-            podiumEl.innerHTML = roster
-              .map((p, idx) => {
-                const suit = SUIT_PALETTE[p.suitIndex % 4] || SUIT_PALETTE[0];
-                return `
-                  <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700">
-                    <span class="font-bold text-white"><span style="color:${suit.css}">●</span> ${medals[idx]} ${p.nickname} [${p.device}]</span>
-                    <span class="font-orbitron font-bold text-amber-300">${p.score.toLocaleString()} P (${p.collected}개)</span>
-                  </div>
-                `;
-              })
-              .join('');
-
             document.getElementById('btn-start-game').textContent = d.retryBtn;
             ui.modalOverlay.classList.remove('hidden');
           }
         }
-// ... existing code ...
-        // 12. Update Spark Particles
-        for (let i = particlePool.length - 1; i >= 0; i--) {
-// ... existing code ...
-        // 13. Smooth 60-90 FPS Interpolation for Remote Teammates + Network Sync (~13 Hz)
-        remotePlayers.forEach((r) => {
-          const prevPos = r.rig.root.position.clone();
-          r.rig.root.position.lerp(r.targetPos, Math.min(1, 11 * dt));
-          r.rig.root.quaternion.slerp(r.targetQuat, Math.min(1, 11 * dt));
 
-          const moveSpeed = r.rig.root.position.distanceTo(prevPos) / Math.max(dt, 0.001);
-          const isBoosting = Boolean(r.data.boosting);
-          const fScale = isBoosting
-            ? 2.2 + Math.sin(elapsed * 45) * 0.35
-            : moveSpeed > 0.4
-            ? 0.5 + Math.min(1, moveSpeed / BASE_SPEED) * 0.7
-            : 0.01;
-          for (const fl of r.rig.flames) {
-            fl.scale.set(isBoosting ? 1.4 : 0.85, fScale, isBoosting ? 1.4 : 0.85);
-            fl.material.color.setHex(isBoosting ? 0xf97316 : (SUIT_PALETTE[r.data.suitIndex % 4]?.hex || 0x38bdf8));
-          }
+        // 4. WebXR Controller Polling
+        if (state.inVR) {
+          pollVRInputs(dt);
+        }
 
-          const targetId = r.data.beamTargetId;
-          const beamDebris = targetId ? debrisById.get(targetId) : null;
-          if (beamDebris) {
-            const bStart = r.rig.root.position;
-            const bEnd = beamDebris.mesh.position;
-            const bLen = bStart.distanceTo(bEnd);
-            r.beamGroup.visible = true;
-            r.beamGroup.position.copy(bStart).lerp(bEnd, 0.5);
-            r.beamGroup.lookAt(bEnd);
-            r.beamGroup.scale.set(1 + Math.sin(elapsed * 40) * 0.2, 1 + Math.cos(elapsed * 40) * 0.2, bLen);
+        // 5. Player 3D Zero-G Flight & Booster Physics
+        player.yaw += (player.targetYaw - player.yaw) * Math.min(1, 12 * dt);
+        player.pitch += (player.targetPitch - player.pitch) * Math.min(1, 12 * dt);
+
+        if (state.inVR) {
+          camera.getWorldDirection(_forward);
+          _right.crossVectors(_forward, _worldUp).normalize();
+        } else {
+          _euler.set(player.pitch, player.yaw, 0, 'YXZ');
+          _forward.set(0, 0, -1).applyEuler(_euler);
+          _right.set(1, 0, 0).applyEuler(_euler);
+        }
+
+        let moveFwd = 0;
+        let moveRight = 0;
+        let moveUp = 0;
+
+        if (input.keys['KeyW'] || input.keys['ArrowUp']) moveFwd += 1;
+        if (input.keys['KeyS'] || input.keys['ArrowDown']) moveFwd -= 1;
+        if (input.keys['KeyD'] || input.keys['ArrowRight']) moveRight += 1;
+        if (input.keys['KeyA'] || input.keys['ArrowLeft']) moveRight -= 1;
+        if (input.keys['KeyR'] || input.touchUp) moveUp += 1;
+        if (input.keys['KeyF'] || input.touchDown) moveUp -= 1;
+
+        moveFwd -= input.joyY;
+        moveRight += input.joyX;
+
+        if (state.inVR) {
+          moveFwd -= vrMoveInput.z;
+          moveRight += vrMoveInput.x;
+          moveUp += vrMoveInput.y;
+        }
+
+        _moveWish.set(0, 0, 0)
+          .addScaledVector(_forward, moveFwd)
+          .addScaledVector(_right, moveRight)
+          .addScaledVector(_worldUp, moveUp);
+
+        if (_moveWish.lengthSq() > 1) {
+          _moveWish.normalize();
+        }
+
+        const wantBoost = Boolean(input.keys['ShiftLeft'] || input.keys['ShiftRight'] || input.touchBoost || input.vrBoost);
+        if (wantBoost && state.boostEnergy > 1 && _moveWish.lengthSq() > 0.01) {
+          state.isBoosting = true;
+          state.boostEnergy = Math.max(0, state.boostEnergy - BOOST_DRAIN_RATE * dt);
+          state.boostCooldown = BOOST_REGEN_DELAY;
+        } else {
+          state.isBoosting = false;
+          if (state.boostCooldown > 0) {
+            state.boostCooldown -= dt;
           } else {
-            r.beamGroup.visible = false;
+            state.boostEnergy = Math.min(100, state.boostEnergy + BOOST_REGEN_RATE * dt);
           }
-        });
+        }
+        audio.updateBoosterHum(state.isBoosting);
 
-        if (state.multiActive) {
-          netSyncTimer += dt;
-          heartbeatTimer += dt;
-          if (netSyncTimer >= 0.075 || heartbeatTimer >= 4.0) {
-            netSyncTimer = 0;
-            if (heartbeatTimer >= 4.0) heartbeatTimer = 0;
-            syncLocalPlayerToFirestore(false);
+        const targetMaxSpeed = BASE_SPEED * (state.isBoosting ? BOOST_MULTIPLIER : 1.0);
+        const desiredVel = _moveWish.multiplyScalar(targetMaxSpeed);
+        player.velocity.lerp(desiredVel, Math.min(1, 5.5 * dt));
+        playerRig.position.addScaledVector(player.velocity, dt);
+
+        // 6. Earth Atmospheric Re-Entry Repulsion Shield & Outer Boundary
+        const distFromEarth = playerRig.position.length();
+        if (distFromEarth < EARTH_SHIELD_RADIUS) {
+          const radialOut = playerRig.position.clone().normalize();
+          playerRig.position.copy(radialOut).multiplyScalar(EARTH_SHIELD_RADIUS);
+          const inwardDot = player.velocity.dot(radialOut);
+          if (inwardDot < 0) {
+            player.velocity.addScaledVector(radialOut, -inwardDot * 1.4);
+          }
+          if (state.shieldFlash <= 0) {
+            state.shieldFlash = 1.0;
+            audio.playShieldWarn();
+            showToast(I18N[state.lang].toastShield, 2000);
+          }
+        } else if (distFromEarth > 95) {
+          playerRig.position.setLength(95);
+        }
+
+        if (state.shieldFlash > 0) {
+          state.shieldFlash = Math.max(0, state.shieldFlash - dt * 2.2);
+          ui.shieldFlash.style.opacity = (state.shieldFlash * 0.85).toFixed(2);
+        }
+
+        // 7. Astronaut Rig Orientation, Camera Follow & Thruster Flames
+        if (!state.inVR) {
+          astronaut.root.position.copy(playerRig.position);
+          astronaut.root.rotation.set(player.pitch * 0.55, player.yaw, 0, 'YXZ');
+
+          if (state.firstPerson) {
+            camera.position.set(0, 0.45, -0.15);
+            camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+          } else {
+            const camOffset = new THREE.Vector3(0, 0.72, 2.65).applyEuler(new THREE.Euler(player.pitch * 0.45, player.yaw, 0, 'YXZ'));
+            camera.position.copy(camOffset);
+            camera.lookAt(playerRig.position.clone().addScaledVector(_forward, 4.0));
           }
         }
 
+        const speedRatio = player.velocity.length() / BASE_SPEED;
+        const flameScale = state.isBoosting
+          ? 2.25 + Math.sin(elapsed * 45) * 0.35
+          : speedRatio > 0.1
+          ? 0.45 + Math.min(1, speedRatio) * 0.75
+          : 0.01;
+        for (const fl of astronaut.flames) {
+          fl.scale.set(state.isBoosting ? 1.4 : 0.85, flameScale, state.isBoosting ? 1.4 : 0.85);
+          fl.material.color.setHex(state.isBoosting ? 0xf97316 : 0x38bdf8);
+        }
+
+        // Subtle Zero-G Limb Sway
+        astronaut.leftArm.pivot.rotation.x = -0.35 + Math.sin(elapsed * 2.1) * 0.08;
+        astronaut.rightArm.pivot.rotation.x = -0.45 + Math.cos(elapsed * 2.1) * 0.08;
+        astronaut.leftLeg.pivot.rotation.x = 0.18 + Math.sin(elapsed * 1.7) * 0.1;
+        astronaut.rightLeg.pivot.rotation.x = -0.12 + Math.cos(elapsed * 1.7) * 0.1;
+
+        // 8. Update 95 Orbital Debris Items & Nearest Target Lock
+        let nearest = null;
+        let nearestDist = Infinity;
+
+        for (let i = debrisList.length - 1; i >= 0; i--) {
+          const item = debrisList[i];
+          if (item.beingCollected) {
+            item.collectProgress += dt * 2.7;
+            if (item.collectProgress >= 1) {
+              finalizeDebrisCollection(item);
+              continue;
+            }
+            const t = item.collectProgress * item.collectProgress;
+            item.mesh.position.lerpVectors(item.collectStartPos, playerRig.position, t);
+            item.mesh.scale.setScalar(Math.max(0.05, 1 - t * 0.88));
+            item.mesh.rotation.y += 12 * dt;
+            continue;
+          }
+
+          updateDebrisOrbitPosition(item, simDt);
+          item.mesh.rotation.x += item.rotVel.x * dt;
+          item.mesh.rotation.y += item.rotVel.y * dt;
+          item.mesh.rotation.z += item.rotVel.z * dt;
+
+          const pulse = 0.75 + Math.sin(elapsed * 4.5 + item.beaconPhase) * 0.25;
+          item.beacon.scale.setScalar(pulse);
+          item.energyRing.lookAt(camera.position);
+
+          const d = item.mesh.position.distanceTo(playerRig.position);
+          if (d < nearestDist) {
+            nearestDist = d;
+            nearest = item;
+          }
+        }
+
+        state.nearestDebris = nearest;
+        state.nearestDist = nearestDist;
+        state.lockedDebris = nearest && nearestDist <= COLLECT_RANGE ? nearest : null;
+
+        // Lock Reticle & Directional Guide Arrow
+        if (nearest && nearestDist <= PRELOCK_RANGE) {
+          lockReticle.visible = true;
+          lockReticle.position.copy(nearest.mesh.position);
+          lockReticle.lookAt(camera.position);
+          lockReticle.rotation.z += dt * 1.8;
+          lockReticle.material.color.setHex(state.lockedDebris ? 0x10b981 : 0xfbbf24);
+        } else {
+          lockReticle.visible = false;
+        }
+
+        if (nearest) {
+          guideArrow.visible = true;
+          const dirToNearest = new THREE.Vector3().subVectors(nearest.mesh.position, playerRig.position).normalize();
+          guideArrow.position.copy(playerRig.position).addScaledVector(dirToNearest, 1.35);
+          guideArrow.lookAt(nearest.mesh.position);
+          guideArrow.material.color.setHex(state.lockedDebris ? 0x34d399 : 0x38bdf8);
+        } else {
+          guideArrow.visible = false;
+        }
+
+        // 9. Active Tractor Beam Visual
+        if (activeBeamTimer > 0 && activeBeamTarget) {
+          activeBeamTimer -= dt;
+          const bStart = playerRig.position;
+          const bEnd = activeBeamTarget.mesh.position;
+          const bLen = bStart.distanceTo(bEnd);
+          tractorBeamGroup.visible = true;
+          tractorBeamGroup.position.copy(bStart).lerp(bEnd, 0.5);
+          tractorBeamGroup.lookAt(bEnd);
+          tractorBeamGroup.scale.set(1 + Math.sin(elapsed * 42) * 0.2, 1 + Math.cos(elapsed * 42) * 0.2, bLen);
+        } else {
+          tractorBeamGroup.visible = false;
+          activeBeamTarget = null;
+        }
+
+        // 10. Spark Particles
+        for (let i = particlePool.length - 1; i >= 0; i--) {
+          const p = particlePool[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particlePool.splice(i, 1);
+            continue;
+          }
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.material.opacity = p.life / 0.65;
+        }
+
+        updateSolarGlareAndFlares();
+        updateGeoLabels();
         updateHUD();
         updateVRHudCanvas();
         renderer.render(scene, camera);
@@ -1304,7 +3002,6 @@
 
       window.addEventListener('load', () => {
         applyLanguage();
-        updateLeaderboardHUD();
         renderer.setAnimationLoop(animate);
       });
     })();
