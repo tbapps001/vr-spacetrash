@@ -1,0 +1,1313 @@
+<!-- ... existing code ... -->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>궤도 청소부: 스타링크 &amp; 우주 쓰레기 수거 작전 (4인 멀티플레이 VR)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 UMD ONLY -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & Orbitron -->
+<!-- ... existing code ... -->
+      <!-- Help Modal Button -->
+      <button id="btn-help" title="임무 안내" class="hud-glass hover:border-sky-400/60 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-300">
+        ?
+      </button>
+
+      <!-- Multiplayer Room Button -->
+      <button id="btn-multi-room" title="4인 멀티플레이 방 설정" class="hud-glass border-indigo-400/60 bg-indigo-500/20 hover:border-indigo-300 active:scale-95 transition rounded-xl px-2.5 py-1.5 text-xs font-bold text-indigo-200 flex items-center gap-1">
+        <span>👥</span>
+        <span id="lbl-room-badge" class="font-orbitron">SOLO</span>
+      </button>
+
+      <!-- Meta Quest 3 WebXR Button -->
+      <button id="btn-vr-enter" class="rounded-xl px-3 py-1.5 text-xs font-extrabold tracking-wide text-slate-950 bg-gradient-to-r from-cyan-300 via-sky-400 to-indigo-400 hover:brightness-110 active:scale-95 transition shadow-lg shadow-cyan-500/30 flex items-center gap-1.5">
+        <span>🥽</span>
+        <span id="lbl-vr-btn">VR 입장</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live 4-Player Leaderboard HUD (Top-Right below controls) -->
+  <aside id="leaderboard-panel" class="fixed top-16 sm:top-20 right-2 sm:right-3 z-20 pointer-events-auto hud-glass rounded-2xl px-2.5 py-2 w-[210px] sm:w-[244px] border border-indigo-400/35 text-[11px]">
+    <div class="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-700/70">
+      <div class="flex items-center gap-1 font-bold text-indigo-200">
+        <span>🏆</span>
+        <span id="lbl-lb-title">실시간 궤도 순위</span>
+      </div>
+      <span id="lb-room-status" class="font-orbitron text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/40">1/4</span>
+    </div>
+    <div id="leaderboard-list" class="mt-1.5 space-y-1">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+
+  <!-- Target Lock & Nearest Radar Pill -->
+<!-- ... existing code ... -->
+  <!-- Mission Briefing & 120s Rank Summary Modal -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="hud-glass rounded-3xl max-w-xl w-full p-5 sm:p-7 border border-sky-400/40 shadow-2xl my-auto">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">
+          4-PLAYER MULTIPLAYER · WEBXR · SOLAR SYSTEM
+        </span>
+        <span id="net-status-pill" class="text-[11px] text-emerald-300 font-orbitron">ONLINE READY</span>
+      </div>
+
+      <h1 id="modal-title" class="text-lg sm:text-2xl font-extrabold text-white tracking-tight mb-2">
+        🛰️ 궤도 청소부: 스타링크 &amp; 우주 쓰레기 수거 작전
+      </h1>
+      <p id="modal-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-3.5">
+        PC·스마트폰·태블릿·메타 퀘스트 3에서 최대 4명이 같은 방 코드로 동시 접속해 실제 1배속 궤도를 도는 스타링크 열차와 우주 쓰레기를 실시간으로 수거 경쟁하세요!
+      </p>
+
+      <!-- 4-Player Multiplayer Lobby Box -->
+      <div id="multiplayer-lobby-box" class="mb-4 p-3.5 rounded-2xl bg-indigo-950/45 border border-indigo-400/40">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-indigo-200">👥 4인 실시간 멀티플레이 방 입장</span>
+          <span id="lobby-device-badge" class="px-2 py-0.5 rounded-full text-[10px] font-orbitron font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">DEVICE: PC</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2.5">
+          <div>
+            <label class="block text-[10px] text-slate-300 mb-1">내 우주비행사 닉네임</label>
+            <input id="input-nickname" type="text" maxlength="12" placeholder="청소부_1024"
+                   class="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-600/80 text-xs text-white font-semibold focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-300 mb-1">4자리 방 코드 (공유 코드)</label>
+            <div class="flex gap-1.5">
+              <input id="input-room-code" type="text" maxlength="4" value="1024" placeholder="1024"
+                     class="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-600/80 text-xs text-amber-300 font-orbitron font-bold tracking-widest uppercase focus:outline-none focus:border-amber-400" />
+              <button id="btn-gen-room" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-sky-200 shrink-0">
+                새 방
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="lobby-error-msg" class="hidden mb-2 px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-[11px] text-rose-200 font-semibold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btn-join-multi" type="button" class="py-2.5 px-3 rounded-xl font-extrabold text-xs text-slate-950 bg-gradient-to-r from-amber-300 via-emerald-300 to-cyan-300 hover:brightness-110 active:scale-[0.99] transition shadow-lg">
+            🌐 방 입장 (최대 4인 동시접속)
+          </button>
+          <button id="btn-start-game" type="button" class="py-2.5 px-3 rounded-xl font-bold text-xs text-sky-100 bg-slate-800/90 hover:bg-slate-700 border border-sky-400/40 active:scale-[0.99] transition">
+            🚀 혼자하기 (싱글 플레이)
+          </button>
+        </div>
+      </div>
+
+      <!-- 120s Challenge Result & 4-Player Podium Box -->
+      <div id="modal-result-box" class="hidden mb-4 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/20 via-cyan-500/15 to-amber-500/20 border border-emerald-400/45 text-center">
+        <div id="modal-rank-badge" class="inline-block px-4 py-1 rounded-full font-orbitron text-2xl sm:text-3xl font-black bg-amber-400 text-slate-950 shadow-lg mb-2">
+          RANK S
+        </div>
+        <div id="modal-final-score" class="font-orbitron text-2xl sm:text-3xl font-black text-white mb-1">0 P</div>
+        <div id="modal-final-stats" class="text-xs sm:text-sm text-emerald-200 mb-2">수거한 우주 쓰레기: 0개</div>
+        <div id="modal-podium-list" class="text-left space-y-1 max-w-sm mx-auto text-xs"></div>
+      </div>
+
+      <!-- Controls Grid -->
+<!-- ... existing code ... -->
+      <!-- Target Points Legend -->
+      <div id="legend-chips" class="flex flex-wrap gap-1.5 text-[11px]">
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">파손 태양전지판 <strong class="text-sky-300">+80P</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">스타링크 위성 잔해 <strong class="text-amber-300">+100P</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">폐기 통신위성 <strong class="text-yellow-300">+150P</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">로켓 추진체 <strong class="text-orange-300">+200P</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-200">원자로 RTG 코어 <strong class="text-emerald-300">+500P</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    /**
+     * ============================================================================
+     * 궤도 청소부: 스타링크 & 우주 쓰레기 수거 작전 (4인 멀티플레이 VR 에디션)
+     * - Three.js r128 UMD global `THREE` + Firebase Firestore Real-Time 4-Player Sync
+     * ============================================================================
+     */
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      getDocs,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    (function () {
+      'use strict';
+
+      if (typeof THREE === 'undefined') {
+        console.error('Three.js r128 failed to load.');
+        return;
+      }
+
+      // ------------------------------------------------------------------------
+      // 0. FIREBASE CONFIG (Environment Auto-Inject + GitHub Pages Fallback)
+      // ------------------------------------------------------------------------
+      // GitHub Pages 배포 시 본인 Firebase 프로젝트 설정을 아래 STANDALONE_FIREBASE_CONFIG에 넣으세요.
+      const STANDALONE_FIREBASE_CONFIG = null;
+      /* 예시:
+      const STANDALONE_FIREBASE_CONFIG = {
+        apiKey: "AIzaSy...",
+        authDomain: "your-project.firebaseapp.com",
+        projectId: "your-project",
+        storageBucket: "your-project.appspot.com",
+        messagingSenderId: "123456789",
+        appId: "1:123456789:web:abcdef"
+      };
+      */
+
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'orbital-debris-sweeper-4p';
+      let firebaseConfig = STANDALONE_FIREBASE_CONFIG;
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          firebaseConfig = JSON.parse(__firebase_config);
+        } catch (e) {}
+      }
+
+      let fbApp = null;
+      let fbAuth = null;
+      let fbDb = null;
+      let fbUser = null;
+      let fbReadyPromise = null;
+
+      async function initFirebaseBackend() {
+        if (!firebaseConfig || !firebaseConfig.apiKey) {
+          document.getElementById('net-status-pill').textContent = 'SOLO / LOCAL MODE';
+          return null;
+        }
+        try {
+          fbApp = initializeApp(firebaseConfig);
+          fbAuth = getAuth(fbApp);
+          fbDb = getFirestore(fbApp);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(fbAuth, __initial_auth_token);
+          } else {
+            await signInAnonymously(fbAuth);
+          }
+          fbUser = fbAuth.currentUser;
+          document.getElementById('net-status-pill').textContent = 'FIREBASE 4P READY';
+          return fbUser;
+        } catch (err) {
+          console.warn('Firebase init fallback to solo mode:', err);
+          document.getElementById('net-status-pill').textContent = 'OFFLINE SOLO MODE';
+          return null;
+        }
+      }
+
+      fbReadyPromise = initFirebaseBackend();
+
+      // ------------------------------------------------------------------------
+      // 1. CONSTANTS & TRUE 1X ASTRONOMICAL / ORBITAL PHYSICS CONSTANTS
+      // ------------------------------------------------------------------------
+      const EARTH_RADIUS = 18.0;
+      const CLOUD_RADIUS = 18.24;
+      const ATMO_RADIUS = 18.85;
+      const EARTH_SHIELD_RADIUS = 18.8;
+
+      const ORBIT_MIN_ALT = 20.6;
+      const ORBIT_MAX_ALT = 33.8;
+      const SPAWN_ALT = 22.8;
+
+      const TOTAL_DEBRIS_TARGET = 95;
+      const COLLECT_RANGE = 8.8;
+      const PRELOCK_RANGE = 17.5;
+
+      const BASE_SPEED = 5.4;
+      const BOOST_MULTIPLIER = 3.0;
+      const BOOST_DRAIN_RATE = 23.0;
+      const BOOST_REGEN_RATE = 22.0;
+      const BOOST_REGEN_DELAY = 0.4;
+
+      const MAX_PLAYERS_PER_ROOM = 4;
+      const SUIT_PALETTE = [
+        { name: 'Cyan', hex: 0x38bdf8, css: '#38bdf8' },
+        { name: 'Orange', hex: 0xfb923c, css: '#fb923c' },
+        { name: 'Lime', hex: 0x4ade80, css: '#4ade80' },
+        { name: 'Purple', hex: 0xc084fc, css: '#c084fc' }
+      ];
+
+      // True 1x Astronomical Constants
+      const EARTH_REAL_RADIUS_KM = 6371.0;
+      const EARTH_GM_KM3_S2 = 398600.4418;
+      const OMEGA_EARTH_1X = (2.0 * Math.PI) / 86164.09;
+      const OMEGA_ORBIT_1X = (2.0 * Math.PI) / 31558149.5;
+      const EARTH_ORBIT_SPEED_KM_S = 29.78;
+      const OMEGA_MOON_1X = (2.0 * Math.PI) / 2360591.5;
+
+      const SUN_DISTANCE = 315.0;
+      const SUN_POS = new THREE.Vector3(175, 64, -245).normalize().multiplyScalar(SUN_DISTANCE);
+      const SUN_RADIUS = 16.5;
+
+      // Deterministic Seeded PRNG (so all 4 players in the same room see identical orbits)
+      function createSeededRandom(seedStr) {
+        let h = 2166136261 >>> 0;
+        const s = String(seedStr || '1024');
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return function () {
+          h += 0x6D2B79F5;
+          let t = Math.imul(h ^ (h >>> 15), 1 | h);
+          t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      let seededRng = createSeededRandom('1024');
+
+      // ------------------------------------------------------------------------
+      // 2. BILINGUAL DICTIONARY (KO / EN)
+      // ------------------------------------------------------------------------
+      const I18N = {
+// ... existing code ...
+          toastSoundOn: '🔊 우주 효과음 켜짐',
+          toastSoundOff: '🔇 음소거됨',
+          toastNoVR: '🥽 WebXR을 지원하지 않는 브라우저입니다. 메타 퀘스트 3 브라우저로 접속해 주세요.',
+          debris: {
+            solar: '파손 태양전지판',
+            starlink: '스타링크 위성 잔해',
+            satellite: '폐기 통신위성',
+            rocket: '로켓 추진체',
+            core: '원자로 RTG 코어'
+          }
+        },
+        en: {
+// ... existing code ...
+          toastSoundOn: '🔊 Space Audio Enabled',
+          toastSoundOff: '🔇 Audio Muted',
+          toastNoVR: '🥽 WebXR not detected. Open in Meta Quest 3 browser for VR mode.',
+          debris: {
+            solar: 'Broken Solar Panel',
+            starlink: 'Starlink Debris',
+            satellite: 'Defunct Comms Sat',
+            rocket: 'Spent Rocket Booster',
+            core: 'Reactor RTG Core'
+          }
+        }
+      };
+
+      const DEBRIS_TYPES = [
+        { id: 'solar', points: 80, weight: 0.22, color: '#38bdf8' },
+        { id: 'starlink', points: 100, weight: 0.32, color: '#fbbf24' },
+        { id: 'satellite', points: 150, weight: 0.22, color: '#facc15' },
+        { id: 'rocket', points: 200, weight: 0.16, color: '#fb923c' },
+        { id: 'core', points: 500, weight: 0.08, color: '#34d399' }
+      ];
+
+      // ------------------------------------------------------------------------
+      // 3. GAME STATE & MULTIPLAYER STATE
+      // ------------------------------------------------------------------------
+      const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      const defaultNick = `청소부_${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const state = {
+        lang: 'ko',
+        score: 0,
+        collected: 0,
+        combo: 1,
+        comboTimer: 0,
+        boostEnergy: 100,
+        boostCooldown: 0,
+        isBoosting: false,
+        mode: 'endless',
+        timeLeft: 120.0,
+        isTimedFinished: false,
+        firstPerson: false,
+        soundEnabled: true,
+        touchVisible: isTouchDevice,
+        geoVisible: true,
+        timeScale: 300,
+        simElapsedSec: 0,
+        earthOrbitAngle: 0.42,
+        inVR: false,
+        lockedDebris: null,
+        nearestDebris: null,
+        nearestDist: Infinity,
+        shieldFlash: 0,
+        // Multiplayer properties
+        multiActive: false,
+        roomCode: '1024',
+        nickname: defaultNick,
+        deviceBadge: isTouchDevice ? 'Mobile' : 'PC',
+        suitIndex: 0,
+        epochSec: 0
+      };
+
+      const player = {
+// ... existing code ...
+      // ------------------------------------------------------------------------
+      // 10. ARTICULATED 3D EVA ASTRONAUT CHARACTER & BOOSTER PLUMES
+      // ------------------------------------------------------------------------
+      function createAstronaut(suitHex = 0x38bdf8) {
+        const root = new THREE.Group();
+        const suitWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.12 });
+        const jointDark = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.3 });
+        const visorGold = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: 0x78350f,
+          emissiveIntensity: 0.35,
+          roughness: 0.1,
+          metalness: 0.95
+        });
+        const rcsAccent = new THREE.MeshStandardMaterial({
+          color: suitHex,
+          emissive: suitHex,
+          emissiveIntensity: 0.55,
+          roughness: 0.2
+        });
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.6, 0.3), suitWhite);
+        root.add(torso);
+
+        // Colored Team Chest/Shoulder Stripe
+        const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.32), rcsAccent);
+        chestStripe.position.set(0, 0.18, 0);
+        torso.add(chestStripe);
+
+        const dcm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.1), jointDark);
+        dcm.position.set(0, 0.04, -0.17);
+        torso.add(dcm);
+
+        const dcmLed = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.03), rcsAccent);
+        dcmLed.position.set(0, 0.03, -0.05);
+        dcm.add(dcmLed);
+
+        const helmetGroup = new THREE.Group();
+        helmetGroup.position.set(0, 0.46, -0.02);
+        helmetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.21, 22, 18), suitWhite));
+
+        const visor = new THREE.Mesh(new THREE.SphereGeometry(0.19, 22, 18), visorGold);
+        visor.position.set(0, 0.01, -0.048);
+        visor.scale.set(0.95, 0.9, 0.92);
+        helmetGroup.add(visor);
+
+        [-0.2, 0.2].forEach((lx) => {
+          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.08, 10), rcsAccent);
+          lamp.rotation.x = Math.PI * 0.5;
+          lamp.position.set(lx, 0.05, -0.03);
+          helmetGroup.add(lamp);
+        });
+        root.add(helmetGroup);
+
+        const mmu = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.24), suitWhite);
+        mmu.position.set(0, 0.03, 0.25);
+        root.add(mmu);
+
+        const rcsBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.26), rcsAccent);
+        rcsBar.position.set(0, 0.15, 0);
+        mmu.add(rcsBar);
+
+        const flames = [];
+// ... existing code ...
+        const rightLeg = buildLimb(0.33, 0.31, 0.088);
+        rightLeg.pivot.position.set(0.13, -0.3, 0);
+        rightLeg.pivot.rotation.set(-0.12, 0, -0.08);
+        rightLeg.lowerPivot.rotation.x = 0.22;
+        root.add(rightLeg.pivot);
+
+        return { root, flames, leftArm, rightArm, leftLeg, rightLeg, rcsAccent };
+      }
+
+      const astronaut = createAstronaut(SUIT_PALETTE[0].hex);
+      scene.add(astronaut.root);
+
+      // ------------------------------------------------------------------------
+      // 11. EXPANDED SPACE DEBRIS FLEET (95 DETERMINISTIC SEEDED OBJECTS)
+      // ------------------------------------------------------------------------
+      const solarCellTex = (() => {
+// ... existing code ...
+      const debrisList = [];
+      const debrisById = new Map();
+      let nextDebrisNumericId = 1;
+
+      function pickWeightedDebrisType() {
+        const r = seededRng();
+        let acc = 0;
+        for (const t of DEBRIS_TYPES) {
+          acc += t.weight;
+          if (r <= acc) return t;
+        }
+        return DEBRIS_TYPES[1];
+      }
+
+      function createDebrisRecord(typeObj, orbitParams, isTrainMember = false, fixedId = null) {
+        const id = fixedId || `deb_${nextDebrisNumericId++}`;
+        const { group, beacon, energyRing } = buildDebrisMesh(typeObj);
+        const item = {
+          id,
+          type: typeObj,
+          mesh: group,
+          beacon,
+          energyRing,
+          orbitRadius: orbitParams.orbitRadius,
+          inclination: orbitParams.inclination,
+          ascendingNode: orbitParams.ascendingNode,
+          baseAngle: orbitParams.angle,
+          angle: orbitParams.angle,
+          angularSpeed1x: orbitParams.angularSpeed1x,
+          isTrainMember,
+          rotVel: isTrainMember
+            ? new THREE.Vector3(0.05, 0.12, 0.04)
+            : new THREE.Vector3(
+                (seededRng() - 0.5) * 0.95,
+                (seededRng() - 0.5) * 0.95,
+                (seededRng() - 0.5) * 0.95
+              ),
+          beaconPhase: seededRng() * Math.PI * 2,
+          beingCollected: false,
+          collectProgress: 0,
+          collectStartPos: new THREE.Vector3()
+        };
+
+        updateDebrisOrbitPosition(item, 0);
+        scene.add(group);
+        debrisList.push(item);
+        debrisById.set(id, item);
+        return item;
+      }
+
+      function computeKeplerianAngularSpeed1x(sceneOrbitRadius) {
+        const altFraction = Math.max(0, (sceneOrbitRadius - ORBIT_MIN_ALT) / (ORBIT_MAX_ALT - ORBIT_MIN_ALT));
+        const realAltitudeKm = 400.0 + altFraction * 1150.0;
+        const semiMajorKm = EARTH_REAL_RADIUS_KM + realAltitudeKm;
+        const orbitalVelKmS = Math.sqrt(EARTH_GM_KM3_S2 / semiMajorKm);
+        return orbitalVelKmS / semiMajorKm;
+      }
+
+      function spawnRandomDebris(nearStartCorridor = false, fixedId = null) {
+        const typeObj = pickWeightedDebrisType();
+        let orbitRadius = ORBIT_MIN_ALT + seededRng() * (ORBIT_MAX_ALT - ORBIT_MIN_ALT);
+        let inclination = (seededRng() - 0.5) * 2.3;
+        let ascendingNode = seededRng() * Math.PI * 2;
+        let angle = seededRng() * Math.PI * 2;
+
+        if (nearStartCorridor) {
+          orbitRadius = SPAWN_ALT + (seededRng() - 0.35) * 6.5;
+          inclination = (seededRng() - 0.5) * 0.35;
+          ascendingNode = (seededRng() - 0.5) * 0.4;
+          angle = Math.PI * 0.5 + 0.14 + seededRng() * 0.45;
+        }
+
+        const angularSpeed1x = computeKeplerianAngularSpeed1x(orbitRadius);
+        return createDebrisRecord(typeObj, { orbitRadius, inclination, ascendingNode, angle, angularSpeed1x }, false, fixedId);
+      }
+
+      function spawnStarlinkTrain(count, baseOrbit) {
+        const starlinkType = DEBRIS_TYPES[1];
+        const spacingAngle = 0.088;
+        const angularSpeed1x = computeKeplerianAngularSpeed1x(baseOrbit.orbitRadius);
+        for (let i = 0; i < count; i++) {
+          createDebrisRecord(
+            starlinkType,
+            {
+              orbitRadius: baseOrbit.orbitRadius,
+              inclination: baseOrbit.inclination,
+              ascendingNode: baseOrbit.ascendingNode,
+              angle: baseOrbit.angle - i * spacingAngle,
+              angularSpeed1x
+            },
+            true
+          );
+        }
+      }
+
+      function updateDebrisOrbitPosition(item, simDt) {
+        item.angle += item.angularSpeed1x * simDt;
+        const r = item.orbitRadius;
+        const x0 = r * Math.cos(item.angle);
+        const y0 = r * Math.sin(item.angle);
+
+        const cosI = Math.cos(item.inclination);
+        const sinI = Math.sin(item.inclination);
+        const cosO = Math.cos(item.ascendingNode);
+        const sinO = Math.sin(item.ascendingNode);
+
+        const y1 = y0 * cosI;
+        const z1 = y0 * sinI;
+
+        item.mesh.position.set(
+          x0 * cosO - z1 * sinO,
+          y1,
+          -(x0 * sinO + z1 * cosO)
+        );
+      }
+
+      function rebuildSeededDebrisField(seedCode) {
+        for (const item of debrisList) {
+          scene.remove(item.mesh);
+        }
+        debrisList.length = 0;
+        debrisById.clear();
+        nextDebrisNumericId = 1;
+        seededRng = createSeededRandom(seedCode);
+
+        spawnStarlinkTrain(6, { orbitRadius: 23.6, inclination: 0.24, ascendingNode: 0.12, angle: Math.PI * 0.5 + 0.45 });
+        spawnStarlinkTrain(6, { orbitRadius: 26.8, inclination: -0.58, ascendingNode: 1.4, angle: 0.8 });
+        spawnStarlinkTrain(5, { orbitRadius: 30.2, inclination: 0.82, ascendingNode: 2.9, angle: 2.4 });
+        spawnStarlinkTrain(5, { orbitRadius: 25.2, inclination: -0.25, ascendingNode: 4.5, angle: 4.1 });
+
+        const remainingToSpawn = TOTAL_DEBRIS_TARGET - debrisList.length;
+        for (let i = 0; i < remainingToSpawn; i++) {
+          spawnRandomDebris(i < 10);
+        }
+      }
+
+      rebuildSeededDebrisField('1024');
+
+      // ------------------------------------------------------------------------
+      // 11.5 REMOTE MULTIPLAYER ASTRONAUTS, NAMETAGS, BEAMS & FIRESTORE SYNC
+      // ------------------------------------------------------------------------
+      const remotePlayers = new Map(); // uid -> { rig, targetPos, targetQuat, data, beamGroup, nameSprite }
+      let unsubRoomPlayers = null;
+      let unsubRoomCollected = null;
+      let netSyncTimer = 0;
+      let heartbeatTimer = 0;
+      const claimedDebrisIds = new Set();
+
+      function createPlayerTagSprite(nickname, deviceBadge, score, suitCss) {
+        const c = document.createElement('canvas');
+        c.width = 360;
+        c.height = 92;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = 'rgba(4, 11, 26, 0.86)';
+        ctx.strokeStyle = suitCss;
+        ctx.lineWidth = 4;
+        drawRoundRect(ctx, 6, 6, 348, 80, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 25px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${nickname} [${deviceBadge}]`, 180, 42);
+
+        ctx.fillStyle = suitCss;
+        ctx.font = '700 18px Orbitron, sans-serif';
+        ctx.fillText(`${Number(score || 0).toLocaleString()} P`, 180, 70);
+
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(2.35, 0.6, 1);
+        return sprite;
+      }
+
+      function createRemoteBeamMesh(suitHex) {
+        const grp = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.12, 1, 10, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0xfde047,
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        core.rotation.x = Math.PI * 0.5;
+        const sheath = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.3, 1, 12, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: suitHex,
+            transparent: true,
+            opacity: 0.45,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        sheath.rotation.x = Math.PI * 0.5;
+        grp.add(core, sheath);
+        grp.visible = false;
+        scene.add(grp);
+        return grp;
+      }
+
+      function removeRemotePlayer(uid) {
+        const entry = remotePlayers.get(uid);
+        if (!entry) return;
+        scene.remove(entry.rig.root);
+        scene.remove(entry.beamGroup);
+        if (entry.nameSprite && entry.nameSprite.material.map) {
+          entry.nameSprite.material.map.dispose();
+        }
+        remotePlayers.delete(uid);
+      }
+
+      function clearAllRemotePlayers() {
+        for (const uid of Array.from(remotePlayers.keys())) {
+          removeRemotePlayer(uid);
+        }
+      }
+
+      function leaveCurrentRoom() {
+        if (unsubRoomPlayers) {
+          unsubRoomPlayers();
+          unsubRoomPlayers = null;
+        }
+        if (unsubRoomCollected) {
+          unsubRoomCollected();
+          unsubRoomCollected = null;
+        }
+        if (state.multiActive && fbDb && fbUser) {
+          const pDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`, fbUser.uid);
+          deleteDoc(pDoc).catch(() => {});
+        }
+        clearAllRemotePlayers();
+        claimedDebrisIds.clear();
+        state.multiActive = false;
+        document.getElementById('lbl-room-badge').textContent = 'SOLO';
+        updateLeaderboardHUD();
+      }
+
+      async function joinMultiplayerRoom(rawCode, rawNick) {
+        const errBox = document.getElementById('lobby-error-msg');
+        errBox.classList.add('hidden');
+
+        const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        if (code.length < 4) {
+          errBox.textContent = '⚠️ 4자리 방 코드(예: 1024)를 입력해 주세요.';
+          errBox.classList.remove('hidden');
+          return false;
+        }
+
+        const nick = (rawNick || '').trim().slice(0, 12) || defaultNick;
+        state.nickname = nick;
+        state.roomCode = code;
+
+        await fbReadyPromise;
+        if (!fbDb || !fbUser) {
+          errBox.textContent = '⚠️ 현재 오프라인 또는 Firebase 미설정 상태입니다. "혼자하기 (싱글)"로 플레이하거나 Firebase 설정을 연결해 주세요.';
+          errBox.classList.remove('hidden');
+          return false;
+        }
+
+        leaveCurrentRoom();
+
+        try {
+          const playersCol = collection(fbDb, 'artifacts', appId, 'public', 'data', `room_${code}_players`);
+          const snap = await getDocs(playersCol);
+          const now = Date.now();
+          const activeMembers = [];
+
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (docSnap.id !== fbUser.uid) {
+              if (d && now - (d.lastSeen || 0) < 12000) {
+                activeMembers.push({ uid: docSnap.id, ...d });
+              } else {
+                // Prune stale disconnected ghost player
+                deleteDoc(docSnap.ref).catch(() => {});
+              }
+            }
+          });
+
+          if (activeMembers.length >= MAX_PLAYERS_PER_ROOM) {
+            errBox.textContent = `🚫 방 인원이 가득 찼습니다 (${activeMembers.length}/4명). 다른 방 코드를 입력하거나 "새 방"을 눌러주세요.`;
+            errBox.classList.remove('hidden');
+            return false;
+          }
+
+          // Assign first unused suit color index (0..3)
+          const usedSuits = new Set(activeMembers.map((m) => m.suitIndex));
+          let assignedSuit = 0;
+          for (let i = 0; i < 4; i++) {
+            if (!usedSuits.has(i)) {
+              assignedSuit = i;
+              break;
+            }
+          }
+          state.suitIndex = assignedSuit;
+          astronaut.rcsAccent.color.setHex(SUIT_PALETTE[assignedSuit].hex);
+          astronaut.rcsAccent.emissive.setHex(SUIT_PALETTE[assignedSuit].hex);
+
+          // Reset deterministic debris field for this room
+          rebuildSeededDebrisField(code);
+          state.score = 0;
+          state.collected = 0;
+          state.combo = 1;
+          state.multiActive = true;
+
+          document.getElementById('lbl-room-badge').textContent = `#${code}`;
+
+          // Write initial presence immediately
+          await syncLocalPlayerToFirestore(true);
+
+          // Subscribe to teammates in this room
+          unsubRoomPlayers = onSnapshot(
+            playersCol,
+            (snapshot) => {
+              const seenUids = new Set();
+              const curNow = Date.now();
+
+              snapshot.forEach((docSnap) => {
+                const uid = docSnap.id;
+                if (uid === fbUser.uid) return;
+                const d = docSnap.data();
+                if (!d || curNow - (d.lastSeen || 0) > 14000) return;
+
+                seenUids.add(uid);
+                let remote = remotePlayers.get(uid);
+                const suitInfo = SUIT_PALETTE[d.suitIndex % 4] || SUIT_PALETTE[1];
+
+                if (!remote) {
+                  const rig = createAstronaut(suitInfo.hex);
+                  rig.root.position.set(d.px || 0, d.py || 2.2, d.pz || SPAWN_ALT);
+                  scene.add(rig.root);
+
+                  const nameSprite = createPlayerTagSprite(d.nickname || 'Teammate', d.device || 'PC', d.score || 0, suitInfo.css);
+                  nameSprite.position.set(0, 1.05, 0);
+                  rig.root.add(nameSprite);
+
+                  const beamGroup = createRemoteBeamMesh(suitInfo.hex);
+
+                  remote = {
+                    uid,
+                    rig,
+                    targetPos: new THREE.Vector3(d.px || 0, d.py || 2.2, d.pz || SPAWN_ALT),
+                    targetQuat: new THREE.Quaternion(d.qx || 0, d.qy || 0, d.qz || 0, d.qw !== undefined ? d.qw : 1),
+                    data: d,
+                    lastTagSig: `${d.nickname}|${d.device}|${d.score}`,
+                    nameSprite,
+                    beamGroup
+                  };
+                  remotePlayers.set(uid, remote);
+                  showToast(`👨‍🚀 ${d.nickname} [${d.device}] 님이 방 #${code}에 합류했습니다!`, 2400);
+                } else {
+                  remote.targetPos.set(d.px || 0, d.py || 2.2, d.pz || SPAWN_ALT);
+                  remote.targetQuat.set(d.qx || 0, d.qy || 0, d.qz || 0, d.qw !== undefined ? d.qw : 1);
+                  remote.data = d;
+
+                  const sig = `${d.nickname}|${d.device}|${d.score}`;
+                  if (sig !== remote.lastTagSig) {
+                    remote.lastTagSig = sig;
+                    remote.rig.root.remove(remote.nameSprite);
+                    if (remote.nameSprite.material.map) remote.nameSprite.material.map.dispose();
+                    remote.nameSprite = createPlayerTagSprite(d.nickname || 'Teammate', d.device || 'PC', d.score || 0, suitInfo.css);
+                    remote.nameSprite.position.set(0, 1.05, 0);
+                    remote.rig.root.add(remote.nameSprite);
+                  }
+                }
+              });
+
+              for (const uid of Array.from(remotePlayers.keys())) {
+                if (!seenUids.has(uid)) {
+                  removeRemotePlayer(uid);
+                }
+              }
+              updateLeaderboardHUD();
+            },
+            (err) => {
+              console.warn('Room players snapshot error:', err);
+            }
+          );
+
+          // Subscribe to shared collected debris events (Anti-duplicate collection)
+          const collectedCol = collection(fbDb, 'artifacts', appId, 'public', 'data', `room_${code}_collected`);
+          unsubRoomCollected = onSnapshot(
+            collectedCol,
+            (snapshot) => {
+              snapshot.docChanges().forEach((change) => {
+                if (change.type === 'added') {
+                  const debId = change.doc.id;
+                  const ev = change.doc.data();
+                  if (claimedDebrisIds.has(debId)) return;
+                  claimedDebrisIds.add(debId);
+
+                  const item = debrisById.get(debId);
+                  if (item && ev.collectorUid !== fbUser.uid) {
+                    spawnSparkBurst(item.mesh.position, item.type.color, 18);
+                    scene.remove(item.mesh);
+                    const idx = debrisList.indexOf(item);
+                    if (idx !== -1) debrisList.splice(idx, 1);
+                    debrisById.delete(debId);
+
+                    if (state.mode === 'endless' && ev.respawnId) {
+                      spawnRandomDebris(false, ev.respawnId);
+                    }
+                  }
+                }
+              });
+            },
+            (err) => {
+              console.warn('Room collected snapshot error:', err);
+            }
+          );
+
+          updateLeaderboardHUD();
+          showToast(`🌐 방 #${code} 입장 완료! (${SUIT_PALETTE[assignedSuit].name} 슈트)`, 2400);
+          return true;
+        } catch (e) {
+          console.error('Join room error:', e);
+          errBox.textContent = '⚠️ 방 연결 중 오류가 발생했습니다. 다시 시도해 주세요.';
+          errBox.classList.remove('hidden');
+          return false;
+        }
+      }
+
+      async function syncLocalPlayerToFirestore(forceHeartbeat = false) {
+        if (!state.multiActive || !fbDb || !fbUser) return;
+        try {
+          const pDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`, fbUser.uid);
+          const q = astronaut.root.quaternion;
+          const payload = {
+            nickname: state.nickname,
+            device: state.inVR ? 'VR' : state.deviceBadge,
+            suitIndex: state.suitIndex,
+            score: state.score,
+            collected: state.collected,
+            px: Number(playerRig.position.x.toFixed(3)),
+            py: Number(playerRig.position.y.toFixed(3)),
+            pz: Number(playerRig.position.z.toFixed(3)),
+            qx: Number(q.x.toFixed(4)),
+            qy: Number(q.y.toFixed(4)),
+            qz: Number(q.z.toFixed(4)),
+            qw: Number(q.w.toFixed(4)),
+            boosting: state.isBoosting,
+            beamTargetId: activeBeamTarget ? activeBeamTarget.id : '',
+            lastSeen: Date.now()
+          };
+          await setDoc(pDoc, payload, { merge: true });
+        } catch (e) {}
+      }
+
+      window.addEventListener('beforeunload', () => {
+        if (state.multiActive && fbDb && fbUser) {
+          const pDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_players`, fbUser.uid);
+          deleteDoc(pDoc).catch(() => {});
+        }
+      });
+
+      function getSortedRoomRoster() {
+        const list = [
+          {
+            uid: fbUser ? fbUser.uid : 'local',
+            isMe: true,
+            nickname: state.nickname,
+            device: state.inVR ? 'VR' : state.deviceBadge,
+            suitIndex: state.suitIndex,
+            score: state.score,
+            collected: state.collected
+          }
+        ];
+        remotePlayers.forEach((r) => {
+          list.push({
+            uid: r.uid,
+            isMe: false,
+            nickname: r.data.nickname || 'Teammate',
+            device: r.data.device || 'PC',
+            suitIndex: r.data.suitIndex || 1,
+            score: r.data.score || 0,
+            collected: r.data.collected || 0
+          });
+        });
+        list.sort((a, b) => b.score - a.score);
+        return list;
+      }
+
+      function updateLeaderboardHUD() {
+        const listEl = document.getElementById('leaderboard-list');
+        const statusEl = document.getElementById('lb-room-status');
+        if (!listEl || !statusEl) return;
+
+        const roster = getSortedRoomRoster();
+        statusEl.textContent = state.multiActive ? `#${state.roomCode} (${roster.length}/4)` : 'SOLO';
+
+        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+        listEl.innerHTML = roster
+          .map((p, idx) => {
+            const suit = SUIT_PALETTE[p.suitIndex % 4] || SUIT_PALETTE[0];
+            const highlight = p.isMe ? 'bg-sky-500/20 border-sky-400/50' : 'bg-slate-900/65 border-slate-700/50';
+            return `
+              <div class="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border ${highlight}">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs shrink-0">${medals[idx] || idx + 1}</span>
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${suit.css}"></span>
+                  <span class="truncate font-semibold text-white">${p.nickname}</span>
+                  <span class="text-[9px] px-1 rounded bg-slate-800 text-slate-300 font-orbitron shrink-0">${p.device}</span>
+                </div>
+                <span class="font-orbitron font-bold text-amber-300 shrink-0">${p.score.toLocaleString()}</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // ------------------------------------------------------------------------
+      // 12. 3D TARGET LOCK RETICLE, DIRECTIONAL ARROW & CYAN-GOLD TRACTOR BEAM
+      // ------------------------------------------------------------------------
+// ... existing code ...
+      const vrHudCanvas = document.createElement('canvas');
+      vrHudCanvas.width = 512;
+      vrHudCanvas.height = 300;
+      const vrHudCtx = vrHudCanvas.getContext('2d');
+      const vrHudTexture = new THREE.CanvasTexture(vrHudCanvas);
+
+      const vrHudMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.2),
+        new THREE.MeshBasicMaterial({
+          map: vrHudTexture,
+          transparent: true,
+          opacity: 0.94,
+          depthTest: false
+        })
+      );
+      vrHudMesh.position.set(0.02, 0.12, -0.06);
+      vrHudMesh.rotation.set(-0.48, 0.15, 0);
+      vrHudMesh.visible = false;
+      vrControllers[0].add(vrHudMesh);
+
+      let lastVrHudSignature = '';
+      function updateVRHudCanvas() {
+        if (!state.inVR) return;
+        const dict = I18N[state.lang];
+        const roster = getSortedRoomRoster();
+        const rosterSig = roster.map((r) => `${r.nickname}:${r.score}`).join(',');
+        const targetStr = state.lockedDebris
+          ? `${dict.targetReadyPrefix} ${dict.debris[state.lockedDebris.type.id]} (+${state.lockedDebris.type.points}P)`
+          : state.nearestDebris
+          ? `${dict.nearestPrefix} ${dict.debris[state.nearestDebris.type.id]} (${state.nearestDist.toFixed(1)}m)`
+          : dict.scanning;
+
+        const sig = `${state.lang}|${state.score}|${state.collected}|${state.combo}|${Math.round(state.boostEnergy)}|${targetStr}|${rosterSig}`;
+        if (sig === lastVrHudSignature) return;
+        lastVrHudSignature = sig;
+
+        const ctx = vrHudCtx;
+        ctx.clearRect(0, 0, 512, 300);
+        ctx.fillStyle = 'rgba(6, 13, 30, 0.9)';
+        ctx.strokeStyle = state.lockedDebris ? '#10b981' : '#38bdf8';
+        ctx.lineWidth = 5;
+        drawRoundRect(ctx, 8, 8, 496, 284, 26);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = 'bold 19px sans-serif';
+        ctx.fillText(
+          state.multiActive ? `ORBITAL SWEEPER VR · ROOM #${state.roomCode} (${roster.length}/4)` : 'ORBITAL DEBRIS SWEEPER VR',
+          26,
+          40
+        );
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 36px sans-serif';
+        ctx.fillText(`${state.score.toLocaleString()} P`, 26, 84);
+
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText(`${dict.collectedTitle}: ${state.collected}  |  COMBO x${state.combo}`, 26, 116);
+
+        ctx.fillStyle = state.lockedDebris ? '#6ee7b7' : '#e2e8f0';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText(targetStr, 26, 148);
+
+        // Mini 4-Player Roster inside VR Wrist HUD
+        ctx.font = 'bold 16px sans-serif';
+        roster.slice(0, 4).forEach((p, idx) => {
+          const suit = SUIT_PALETTE[p.suitIndex % 4] || SUIT_PALETTE[0];
+          ctx.fillStyle = suit.css;
+          ctx.fillText(`#${idx + 1} ${p.nickname} [${p.device}] - ${p.score.toLocaleString()}P`, 26, 180 + idx * 22);
+        });
+
+        ctx.fillStyle = '#fdba74';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(`BOOST ${Math.round(state.boostEnergy)}%`, 26, 274);
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fillRect(160, 258, 316, 18);
+        ctx.fillStyle = state.isBoosting ? '#f97316' : '#38bdf8';
+        ctx.fillRect(162, 260, Math.max(0, 312 * (state.boostEnergy / 100)), 14);
+
+        vrHudTexture.needsUpdate = true;
+      }
+
+      // ------------------------------------------------------------------------
+      // 14. UI, LOBBY EVENTS, BILINGUAL TRANSLATION & MULTI-PLATFORM CONTROLS
+      // ------------------------------------------------------------------------
+// ... existing code ...
+      // Initialize Lobby Inputs & Multiplayer Buttons
+      const inputNickname = document.getElementById('input-nickname');
+      const inputRoomCode = document.getElementById('input-room-code');
+      inputNickname.value = state.nickname;
+      document.getElementById('lobby-device-badge').textContent = `DEVICE: ${state.deviceBadge}`;
+
+      document.getElementById('btn-gen-room').addEventListener('click', () => {
+        audio.unlock();
+        const rnd = Math.floor(1000 + Math.random() * 9000);
+        inputRoomCode.value = String(rnd);
+      });
+
+      document.getElementById('btn-join-multi').addEventListener('click', async () => {
+        audio.unlock();
+        const btn = document.getElementById('btn-join-multi');
+        btn.disabled = true;
+        btn.textContent = '⏳ 방 연결 중...';
+        const ok = await joinMultiplayerRoom(inputRoomCode.value, inputNickname.value);
+        btn.disabled = false;
+        btn.textContent = '🌐 방 입장 (최대 4인 동시접속)';
+        if (ok) {
+          ui.modalOverlay.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('btn-multi-room').addEventListener('click', () => {
+        audio.unlock();
+        ui.modalResultBox.classList.add('hidden');
+        document.getElementById('lobby-error-msg').classList.add('hidden');
+        ui.modalOverlay.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-lang-toggle').addEventListener('click', () => {
+        audio.unlock();
+        state.lang = state.lang === 'ko' ? 'en' : 'ko';
+        applyLanguage();
+      });
+
+      state.touchVisible = isTouchDevice;
+      ui.touchLayer.style.display = state.touchVisible ? 'block' : 'none';
+
+      document.getElementById('btn-touch-toggle').addEventListener('click', () => {
+        audio.unlock();
+        state.touchVisible = !state.touchVisible;
+        ui.touchLayer.style.display = state.touchVisible ? 'block' : 'none';
+        showToast(state.touchVisible ? I18N[state.lang].toastTouchOn : I18N[state.lang].toastTouchOff, 1500);
+      });
+
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        audio.unlock();
+        const nick = (inputNickname.value || '').trim().slice(0, 12);
+        if (nick) state.nickname = nick;
+        if (state.multiActive) {
+          leaveCurrentRoom();
+        }
+        updateLeaderboardHUD();
+        ui.modalOverlay.classList.add('hidden');
+        if (state.isTimedFinished) {
+          resetGameSession('timed');
+        }
+      });
+// ... existing code ...
+      renderer.xr.addEventListener('sessionstart', () => {
+        state.inVR = true;
+        document.getElementById('lobby-device-badge').textContent = 'DEVICE: VR';
+        ui.modalOverlay.classList.add('hidden');
+        ui.visorOverlay.classList.add('hidden');
+        solarGlareOverlay.style.opacity = '0';
+        vrHudMesh.visible = true;
+        astronaut.root.visible = false;
+        camera.position.set(0, 0, 0);
+        camera.rotation.set(0, 0, 0);
+        if (state.multiActive) {
+          syncLocalPlayerToFirestore(true);
+          updateLeaderboardHUD();
+        }
+      });
+
+      renderer.xr.addEventListener('sessionend', () => {
+        state.inVR = false;
+        document.getElementById('lobby-device-badge').textContent = `DEVICE: ${state.deviceBadge}`;
+        vrHudMesh.visible = false;
+        astronaut.root.visible = !state.firstPerson;
+        if (state.firstPerson) ui.visorOverlay.classList.remove('hidden');
+        if (state.multiActive) {
+          syncLocalPlayerToFirestore(true);
+          updateLeaderboardHUD();
+        }
+      });
+// ... existing code ...
+      // ------------------------------------------------------------------------
+      // 15. TRACTOR BEAM COLLECTION & ANTI-DUPLICATE MULTIPLAYER CLAIM
+      // ------------------------------------------------------------------------
+      function attemptCollectDebris() {
+        if (state.isTimedFinished) return;
+        const target = state.lockedDebris;
+        if (!target || target.beingCollected || claimedDebrisIds.has(target.id)) {
+          showToast(I18N[state.lang].toastOutOfRange, 1500);
+          return;
+        }
+
+        claimedDebrisIds.add(target.id);
+        target.beingCollected = true;
+        target.collectProgress = 0;
+        target.collectStartPos.copy(target.mesh.position);
+
+        activeBeamTarget = target;
+        activeBeamTimer = 0.4;
+        tractorBeamGroup.visible = true;
+
+        audio.playTractorBeam();
+
+        // Broadcast claim to Firestore room so teammates see item removed & avoid double-points
+        if (state.multiActive && fbDb && fbUser) {
+          const respawnId = state.mode === 'endless' ? `deb_${Date.now()}_${Math.floor(Math.random() * 9999)}` : '';
+          target.pendingRespawnId = respawnId;
+          const claimDoc = doc(fbDb, 'artifacts', appId, 'public', 'data', `room_${state.roomCode}_collected`, target.id);
+          setDoc(claimDoc, {
+            collectorUid: fbUser.uid,
+            collectorNick: state.nickname,
+            respawnId,
+            collectedAt: Date.now()
+          }).catch(() => {});
+        }
+
+        if (state.inVR) {
+// ... existing code ...
+      function finalizeDebrisCollection(item) {
+        const gained = item.type.points * state.combo;
+        state.score += gained;
+        state.collected += 1;
+
+        const usedCombo = state.combo;
+        state.combo = Math.min(8, state.combo + 1);
+        state.comboTimer = 8.5;
+
+        audio.playCollectSuccess(usedCombo);
+        spawnSparkBurst(item.mesh.position, item.type.color, 22);
+
+        const comboSuffix = usedCombo > 1 ? ` (x${usedCombo})` : '';
+        spawnScorePopup(`+${gained}P${comboSuffix}`);
+
+        scene.remove(item.mesh);
+        const idx = debrisList.indexOf(item);
+        if (idx !== -1) {
+          debrisList.splice(idx, 1);
+        }
+        debrisById.delete(item.id);
+
+        if (state.mode === 'endless') {
+          if (state.multiActive && item.pendingRespawnId) {
+            spawnRandomDebris(false, item.pendingRespawnId);
+          } else {
+            while (debrisList.length < TOTAL_DEBRIS_TARGET) {
+              spawnRandomDebris(false);
+            }
+          }
+        }
+        updateHUD();
+        updateLeaderboardHUD();
+        if (state.multiActive) {
+          syncLocalPlayerToFirestore(true);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 16. HUD UPDATE
+// ... existing code ...
+        // 3. 120-Second Timed Challenge Countdown
+        if (state.mode === 'timed' && !state.isTimedFinished && ui.modalOverlay.classList.contains('hidden')) {
+          state.timeLeft -= dt;
+          if (state.timeLeft <= 0) {
+            state.timeLeft = 0;
+            state.isTimedFinished = true;
+            const d = I18N[state.lang];
+            const rankInfo = computeRank(state.score);
+            ui.modalTitle.textContent = d.timedEndTitle;
+            ui.modalDesc.textContent = d.timedEndDesc;
+            ui.modalResultBox.classList.remove('hidden');
+            ui.modalRankBadge.textContent = rankInfo.label;
+            ui.modalRankBadge.className = `inline-block px-4 py-1 rounded-full font-orbitron text-2xl sm:text-3xl font-black shadow-lg mb-2 ${rankInfo.cls}`;
+            ui.modalFinalScore.textContent = `${state.score.toLocaleString()} P`;
+            ui.modalFinalStats.textContent = `${d.collectedTitle}: ${state.collected} ${d.collectedUnit}`;
+
+            // Render 4-Player Final Podium Results
+            const podiumEl = document.getElementById('modal-podium-list');
+            const roster = getSortedRoomRoster();
+            const medals = ['🥇 1위', '🥈 2위', '🥉 3위', '4️⃣ 4위'];
+            podiumEl.innerHTML = roster
+              .map((p, idx) => {
+                const suit = SUIT_PALETTE[p.suitIndex % 4] || SUIT_PALETTE[0];
+                return `
+                  <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700">
+                    <span class="font-bold text-white"><span style="color:${suit.css}">●</span> ${medals[idx]} ${p.nickname} [${p.device}]</span>
+                    <span class="font-orbitron font-bold text-amber-300">${p.score.toLocaleString()} P (${p.collected}개)</span>
+                  </div>
+                `;
+              })
+              .join('');
+
+            document.getElementById('btn-start-game').textContent = d.retryBtn;
+            ui.modalOverlay.classList.remove('hidden');
+          }
+        }
+// ... existing code ...
+        // 12. Update Spark Particles
+        for (let i = particlePool.length - 1; i >= 0; i--) {
+// ... existing code ...
+        // 13. Smooth 60-90 FPS Interpolation for Remote Teammates + Network Sync (~13 Hz)
+        remotePlayers.forEach((r) => {
+          const prevPos = r.rig.root.position.clone();
+          r.rig.root.position.lerp(r.targetPos, Math.min(1, 11 * dt));
+          r.rig.root.quaternion.slerp(r.targetQuat, Math.min(1, 11 * dt));
+
+          const moveSpeed = r.rig.root.position.distanceTo(prevPos) / Math.max(dt, 0.001);
+          const isBoosting = Boolean(r.data.boosting);
+          const fScale = isBoosting
+            ? 2.2 + Math.sin(elapsed * 45) * 0.35
+            : moveSpeed > 0.4
+            ? 0.5 + Math.min(1, moveSpeed / BASE_SPEED) * 0.7
+            : 0.01;
+          for (const fl of r.rig.flames) {
+            fl.scale.set(isBoosting ? 1.4 : 0.85, fScale, isBoosting ? 1.4 : 0.85);
+            fl.material.color.setHex(isBoosting ? 0xf97316 : (SUIT_PALETTE[r.data.suitIndex % 4]?.hex || 0x38bdf8));
+          }
+
+          const targetId = r.data.beamTargetId;
+          const beamDebris = targetId ? debrisById.get(targetId) : null;
+          if (beamDebris) {
+            const bStart = r.rig.root.position;
+            const bEnd = beamDebris.mesh.position;
+            const bLen = bStart.distanceTo(bEnd);
+            r.beamGroup.visible = true;
+            r.beamGroup.position.copy(bStart).lerp(bEnd, 0.5);
+            r.beamGroup.lookAt(bEnd);
+            r.beamGroup.scale.set(1 + Math.sin(elapsed * 40) * 0.2, 1 + Math.cos(elapsed * 40) * 0.2, bLen);
+          } else {
+            r.beamGroup.visible = false;
+          }
+        });
+
+        if (state.multiActive) {
+          netSyncTimer += dt;
+          heartbeatTimer += dt;
+          if (netSyncTimer >= 0.075 || heartbeatTimer >= 4.0) {
+            netSyncTimer = 0;
+            if (heartbeatTimer >= 4.0) heartbeatTimer = 0;
+            syncLocalPlayerToFirestore(false);
+          }
+        }
+
+        updateHUD();
+        updateVRHudCanvas();
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        if (renderer.xr.isPresenting) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.addEventListener('load', () => {
+        applyLanguage();
+        updateLeaderboardHUD();
+        renderer.setAnimationLoop(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
